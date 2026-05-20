@@ -5,8 +5,9 @@ Runs when Claude finishes responding. If the most recent research run was
 supposed to produce a report (meta.json `expect_report: true`), this verifies:
 
   1. report.md exists, and
-  2. every [S<n>] citation in report.md has a backing entry in sources.jsonl,
-     and the report actually cites something.
+  2. the report cites at least one source, and every `[#<id>]` citation has a
+     backing entry (matching `id`) in one of the per-strand `sources-*.jsonl`
+     files.
 
 On failure it returns {"decision": "block", "reason": ...} on stdout with exit 0
 (the reliable channel for Stop hooks; `systemMessage` is added as a nice-to-have).
@@ -23,17 +24,15 @@ import re
 import sys
 from pathlib import Path
 
-CITATION_TOKEN = re.compile(r"\bS\d+\b")
-BRACKET_GROUP = re.compile(r"\[([^\]\n]+)\]")
+# Inline citation sigil, e.g. [#protocol-differences-s1]
+CITATION = re.compile(r"\[#([^\]\s]+)\]")
 
 
 def _allow() -> None:
-    """Permit the stop. No output needed."""
     sys.exit(0)
 
 
 def _block(reason: str) -> None:
-    """Block the stop via the reliable decision channel, plus a systemMessage."""
     print(json.dumps({
         "decision": "block",
         "reason": reason,
@@ -49,30 +48,30 @@ def _read_json(path: Path):
         return None
 
 
-def _source_ids(sources_path: Path) -> set:
+def _source_ids(run_dir: Path) -> set:
+    """Collect every `id` from every per-strand sources-*.jsonl file."""
     ids = set()
-    if not sources_path.exists():
-        return ids
-    for line in sources_path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
+    for path in run_dir.glob("sources-*.jsonl"):
         try:
-            obj = json.loads(line)
+            text = path.read_text(encoding="utf-8")
         except Exception:
             continue
-        sid = obj.get("id")
-        if isinstance(sid, str):
-            ids.add(sid)
+        for line in text.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except Exception:
+                continue
+            sid = obj.get("id")
+            if isinstance(sid, str):
+                ids.add(sid)
     return ids
 
 
 def _cited_ids(report_text: str) -> set:
-    cited = set()
-    for group in BRACKET_GROUP.findall(report_text):
-        for token in CITATION_TOKEN.findall(group):
-            cited.add(token)
-    return cited
+    return set(CITATION.findall(report_text))
 
 
 def _latest_run_with_meta(runs_dir: Path):
@@ -81,7 +80,6 @@ def _latest_run_with_meta(runs_dir: Path):
     candidates = [d for d in runs_dir.iterdir() if d.is_dir() and (d / "meta.json").exists()]
     if not candidates:
         return None
-    # Run ids are sortable UTC timestamps; fall back to mtime if not.
     candidates.sort(key=lambda d: (d.name, d.stat().st_mtime))
     return candidates[-1]
 
@@ -95,9 +93,8 @@ def main() -> None:
         except Exception:
             payload = {}
 
-    # Avoid loops: if we already blocked once this stop cycle, let it stop.
     if payload.get("stop_hook_active"):
-        _allow()
+        _allow()  # avoid loops: we already blocked once this stop cycle
 
     project_dir = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
     runs_dir = Path(project_dir) / "runs"
@@ -111,9 +108,8 @@ def main() -> None:
     expect_report = meta.get("expect_report", mode == "full")
     status = meta.get("status")
 
-    # Plan-only runs, or runs the operator marked done/abandoned, are not enforced.
     if not expect_report or status in ("complete", "abandoned"):
-        _allow()
+        _allow()  # plan-only, or operator marked it done
 
     report_path = run / "report.md"
     if not report_path.exists():
@@ -125,21 +121,21 @@ def main() -> None:
 
     report_text = report_path.read_text(encoding="utf-8", errors="replace")
     cited = _cited_ids(report_text)
-    source_ids = _source_ids(run / "sources.jsonl")
+    source_ids = _source_ids(run)
 
     if not cited:
         _block(
-            f"report.md for run '{run.name}' contains no [S<n>] citations. A research "
-            "report must cite its sources from sources.jsonl."
+            f"report.md for run '{run.name}' has no [#<id>] citations. A research report "
+            "must cite sources from the per-strand sources-*.jsonl files."
         )
 
-    unbacked = sorted(cited - source_ids, key=lambda s: int(s[1:]))
+    unbacked = sorted(cited - source_ids)
     if unbacked:
         preview = ", ".join(unbacked[:10])
         _block(
-            f"report.md cites {len(unbacked)} source id(s) with no backing entry in "
-            f"sources.jsonl: {preview}. Add the missing sources (with matching \"id\") or "
-            "fix the citations so every [S<n>] resolves."
+            f"report.md cites {len(unbacked)} source id(s) with no backing entry in any "
+            f"sources-*.jsonl: {preview}. Add the missing sources (with matching \"id\") or "
+            "fix the citations so every [#<id>] resolves."
         )
 
     _allow()
@@ -151,5 +147,4 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception:
-        # Fail open: never wedge the session because of an audit error.
-        sys.exit(0)
+        sys.exit(0)  # fail open

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cc-research"
-version = "0.1.0"
+version = "1.0.0"
 description = "Headless multi-agent deep research on Claude models — the Claude Agent SDK front-end of cc-research."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -21,8 +21,8 @@ dependencies = [
 cc-research = "cc_research.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/richard01172000/cc-research"
-Repository = "https://github.com/richard01172000/cc-research"
+Homepage = "https://github.com/YOUR_GITHUB_USERNAME/cc-research"
+Repository = "https://github.com/YOUR_GITHUB_USERNAME/cc-research"
 
 [tool.hatch.build.targets.wheel]
 packages = ["cc_research"]

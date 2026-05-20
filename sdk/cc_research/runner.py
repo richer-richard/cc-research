@@ -33,44 +33,46 @@ def _system_append(method: str) -> str:
     )
 
 
-def _prompt(mode: str, query_text: str, run_dir: Path, budget: float, max_waves: int) -> str:
+def _prompt(mode: str, query_text: str, run_dir: Path, max_waves: int) -> str:
     rd = str(run_dir)
     if mode == "plan":
         return (
             f"PLAN-ONLY run. Question:\n\n{query_text}\n\n"
             f"Use this exact run directory (already created, with meta.json): {rd}\n"
             f"Do SCOPE and PLAN only: refine meta.json if needed and write plan.md (scope, "
-            f"success criteria, the strand list, per-strand budgets). Then STOP — do NOT "
-            f"retrieve. Print the plan and tell the user how to resume "
+            f"success criteria, the independent strand list with slugs, and per-strand budgets). "
+            f"Then STOP — do NOT retrieve. Print the plan and tell the user how to resume "
             f"(`cc-research resume {run_dir.name}`)."
         )
     if mode == "resume":
         return (
             f"RESUME the research run at: {rd}\n"
-            f"Read meta.json, plan.md, and any existing strands/* shards. Determine the first "
-            f"unfinished phase and continue to completion: run remaining/again-needed "
-            f"researchers for gaps (respect the wave cap of {max_waves}), then the synthesizer "
-            f"so report.md exists with [S<n>] citations backed by sources.jsonl. Narrate as you go."
+            f"Read meta.json, plan.md, and any existing sources-*.jsonl / claims-*.jsonl files. "
+            f"Determine the first unfinished phase and continue to completion: dispatch researchers "
+            f"for any gaps (respect the wave cap of {max_waves}), then the synthesizer so report.md "
+            f"exists with [#<id>] citations backed by the per-strand sources-*.jsonl. Narrate as you go."
         )
     # full
     return (
         f"Research this question end to end. Question:\n\n{query_text}\n\n"
         f"Use this exact run directory (already created, with meta.json): {rd}\n"
-        f"Write plan.md and all evidence there. Budget cap ${budget:.2f}; at most {max_waves} "
-        f"wave(s). Spawn researchers in parallel via Task, triangulate, then have the "
-        f"synthesizer write report.md. Ensure every [S<n>] citation in report.md is backed by "
-        f"an entry in sources.jsonl. Narrate each phase."
+        f"Write plan.md and the per-strand evidence files there. Dispatch researchers in parallel "
+        f"via Task — one per independent strand, aiming wide up to the per-wave cap; at most "
+        f"{max_waves} wave(s). Then have the synthesizer write report.md. Ensure every [#<id>] "
+        f"citation in report.md is backed by an entry in the per-strand sources-*.jsonl files. "
+        f"Narrate each phase."
     )
 
 
-def _banner(mode, source, billing, budget, warn, max_turns, max_waves, run_dir, model) -> str:
+def _banner(mode, source, billing, budget, max_turns, max_waves, run_dir, model) -> str:
+    budget_str = f"hard ${budget:.2f}" if budget else "unlimited (set --budget to cap)"
     return (
         "cc-research — headless deep research\n"
         f"  mode    : {mode}\n"
         f"  auth    : {source}\n"
         f"  billing : {billing}\n"
         f"  model   : {model} (orchestrator); researcher=sonnet, local=haiku, synth=opus\n"
-        f"  budget  : hard ${budget:.2f} (warn ${warn:.2f}) · max_turns {max_turns} · max_waves {max_waves}\n"
+        f"  budget  : {budget_str} · max_turns {max_turns} · max_waves {max_waves}\n"
         f"  run dir : {run_dir}\n"
         + "-" * 60
     )
@@ -100,7 +102,7 @@ def _tool_line(block) -> str:
     return f"  ⮑ {name}"
 
 
-async def _drive(sdk, options, prompt, warn) -> int:
+async def _drive(sdk, options, prompt) -> int:
     final = None
     try:
         async for msg in sdk.query(prompt=prompt, options=options):
@@ -131,15 +133,13 @@ async def _drive(sdk, options, prompt, warn) -> int:
             parts.append(f"${cost:.4f}")
         print(", ".join(parts))
         if subtype == "error_max_budget":
-            print("  (hard budget cap reached — increase with --budget)")
+            print("  (budget cap reached — raise or remove it with --budget)")
         elif subtype == "error_max_turns":
             print("  (max turns reached — increase with --max-turns)")
-        if cost is not None and cost > warn:
-            print(f"  note: cost ${cost:.2f} crossed the ${warn:.2f} warning line")
     return 0
 
 
-def run(query_text, mode, run_id=None, budget=5.0, warn=3.0, max_turns=60,
+def run(query_text, mode, run_id=None, budget=None, max_turns=60,
         max_waves=2, model="sonnet", api_key=None, out=None) -> int:
     # 1) credentials (resolve + apply, scrubbing API key on OAuth paths)
     try:
@@ -181,25 +181,27 @@ def run(query_text, mode, run_id=None, budget=5.0, warn=3.0, max_turns=60,
     else:
         run_dir = runs.create_run(out_dir, query_text, mode, budget, max_turns, max_waves)
 
-    print(_banner(mode, source, billing, budget, warn, max_turns, max_waves, run_dir, model), flush=True)
+    print(_banner(mode, source, billing, budget, max_turns, max_waves, run_dir, model), flush=True)
     print(f"  (shared core: {plugin})\n", flush=True)
 
-    # 5) options
-    options = sdk.ClaudeAgentOptions(
+    # 5) options — no dollar cap by default; only pass max_budget_usd if --budget was given
+    opt_kwargs = dict(
         system_prompt={"type": "preset", "preset": "claude_code", "append": _system_append(method)},
         agents=agents,
         allowed_tools=ALLOWED_TOOLS,
         max_turns=max_turns,
-        max_budget_usd=budget,
         model=model,
         permission_mode="bypassPermissions",  # headless: no human to approve tool calls
         setting_sources=[],                    # hermetic: ignore ambient user/project settings
         cwd=str(out_dir),
     )
-    prompt = _prompt(mode, query_text, run_dir, budget, max_waves)
+    if budget is not None:
+        opt_kwargs["max_budget_usd"] = budget
+    options = sdk.ClaudeAgentOptions(**opt_kwargs)
+    prompt = _prompt(mode, query_text, run_dir, max_waves)
 
     # 6) drive the loop
-    rc = asyncio.run(_drive(sdk, options, prompt, warn))
+    rc = asyncio.run(_drive(sdk, options, prompt))
 
     # 7) summarize + status
     summary = runs.summarize(run_dir)

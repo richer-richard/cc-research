@@ -52,10 +52,11 @@ cc-research plan "Compare vector databases for on-prem deployments"
 cc-research resume 2026-05-20T14-03-10Z
 ```
 
-Flags: `--budget` (default 5.0), `--warn` (3.0), `--max-turns` (60),
-`--max-waves` (2), `--model` (orchestrator, default `sonnet`), `--api-key`,
-`--out` (where `runs/` is created). The `--budget`/`--max-turns` caps are
-enforced natively by the SDK (`max_budget_usd` / `max_turns`).
+Flags: `--budget` (optional hard cost cap in USD; **default: none — runs are
+uncapped**), `--max-turns` (60), `--max-waves` (2), `--model` (orchestrator,
+default `sonnet`), `--api-key`, `--out` (where `runs/` is created). When set,
+`--budget`/`--max-turns` are enforced natively by the SDK (`max_budget_usd` /
+`max_turns`).
 
 Dispatch mirrors the `/research` slash command: the first token selects the
 mode; `plan` and `resume` are reserved only as the exact first token, so
@@ -68,11 +69,12 @@ Each run writes to `runs/<timestamp>/`:
 | file | written by | contents |
 |------|-----------|----------|
 | `meta.json` | runner | run metadata (mode, budget, status) |
-| `plan.md` | orchestrator | scope, strands, per-strand budgets |
-| `strands/<s>.{sources,claims}.jsonl` | researchers | per-strand evidence shards |
-| `sources.jsonl` | synthesizer | canonical numbered sources (`S1…`) |
-| `claims.jsonl` | synthesizer | canonical merged claims (`C1…`) |
-| `report.md` | synthesizer | final report with `[S<n>]` citations |
+| `plan.md` | orchestrator | scope, independent strands, per-strand budgets |
+| `sources-<strand>.jsonl` | researcher (one per strand) | that strand's scored sources (`id`: `<strand>-s1`…) |
+| `claims-<strand>.jsonl` | researcher (one per strand) | that strand's atomic claims |
+| `report.md` | synthesizer | final report with `[#<id>]` citations + `## Sources` |
+
+There are no canonical merged files — per-strand files are the evidence (one pair per researcher, never shared → no write races), and the synthesizer reads all of them.
 
 ## Three billing meters
 - **Interactive plugin** → your Claude **chat subscription**.

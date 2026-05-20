@@ -1,14 +1,37 @@
-# Research run artifacts (evidence is regenerated per run)
+# === cc-research — never commit/push these ===
+
+# Research run artifacts (regenerated per run; can be large)
 runs/
+
+# Secrets — must never be committed or pushed
+**/credentials.json
+.env
+.env.*
+*.pem
+*.key
+*.p12
 
 # Python
 .venv/
+venv/
+env/
 __pycache__/
-*.pyc
+*.py[cod]
 *.egg-info/
+.eggs/
 build/
 dist/
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-# Credentials must never be committed
-**/credentials.json
-.env
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/

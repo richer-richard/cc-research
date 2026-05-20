@@ -1,13 +1,15 @@
 """Run-directory bookkeeping for the on-disk evidence schema.
 
     runs/<run_id>/
-      meta.json                      run metadata (drives resume + the plugin's Stop-hook audit)
-      plan.md                        scope + strands + per-strand budgets (written by the orchestrator)
-      strands/<strand>.sources.jsonl per-researcher source shards
-      strands/<strand>.claims.jsonl  per-researcher claim shards
-      sources.jsonl                  canonical numbered sources (written by the synthesizer)
-      claims.jsonl                   canonical merged claims (written by the synthesizer)
-      report.md                      final cited report (full mode only)
+      meta.json               run metadata (drives resume + the plugin's Stop-hook audit)
+      plan.md                 scope + strands + per-strand budgets (written by the orchestrator)
+      sources-<strand>.jsonl  per-researcher sources (one file per strand; never shared)
+      claims-<strand>.jsonl   per-researcher claims (one file per strand; never shared)
+      report.md               final cited report, [#<id>] citations (written by the synthesizer)
+
+There are no canonical merged files: the synthesizer reads every per-strand file
+and cites source ids verbatim, and the Stop-hook audit checks citations against
+the union of all sources-*.jsonl. meta.json is run metadata, not evidence.
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ def runs_root(out_dir) -> Path:
 def create_run(out_dir, query: str, mode: str, budget: float, max_turns: int, max_waves: int) -> Path:
     run_id = new_run_id()
     run_dir = runs_root(out_dir) / run_id
-    (run_dir / "strands").mkdir(parents=True, exist_ok=True)
+    run_dir.mkdir(parents=True, exist_ok=True)
     write_meta(run_dir, {
         "run_id": run_id,
         "query": query,
@@ -77,13 +79,13 @@ def _count_lines(path: Path) -> int:
 def summarize(run_dir) -> dict:
     run_dir = Path(run_dir)
     report = run_dir / "report.md"
-    existing_strands = sorted(p.name for p in (run_dir / "strands").glob("*.claims.jsonl")) \
-        if (run_dir / "strands").is_dir() else []
+    source_files = sorted(run_dir.glob("sources-*.jsonl"))
+    claim_files = sorted(run_dir.glob("claims-*.jsonl"))
     return {
         "run_dir": str(run_dir),
         "report_exists": report.is_file(),
         "report_path": str(report),
-        "n_sources": _count_lines(run_dir / "sources.jsonl"),
-        "n_claims": _count_lines(run_dir / "claims.jsonl"),
-        "n_strand_shards": len(existing_strands),
+        "n_sources": sum(_count_lines(p) for p in source_files),
+        "n_claims": sum(_count_lines(p) for p in claim_files),
+        "n_strands": len(claim_files),
     }

@@ -28,8 +28,7 @@ Usage:
   cc-research logout
 
 Run / plan / resume flags:
-  --budget FLOAT   hard cost cap in USD (default 5.0)
-  --warn FLOAT     soft warning threshold (default 3.0)
+  --budget FLOAT   optional hard cost cap in USD (default: none — runs are uncapped)
   --max-turns INT  max agent turns (default 60)
   --max-waves INT  max research waves (default 2)
   --model NAME     orchestrator model alias/id (default sonnet)
@@ -46,8 +45,8 @@ credit). An API key is the metered fallback. See `cc-research login`.
 
 
 def _add_run_flags(ap: argparse.ArgumentParser) -> None:
-    ap.add_argument("--budget", type=float, default=5.0)
-    ap.add_argument("--warn", type=float, default=3.0)
+    ap.add_argument("--budget", type=float, default=None,
+                    help="optional hard cost cap in USD (default: none — uncapped)")
     ap.add_argument("--max-turns", type=int, default=60, dest="max_turns")
     ap.add_argument("--max-waves", type=int, default=2, dest="max_waves")
     ap.add_argument("--model", default="sonnet")
@@ -63,7 +62,7 @@ def _cmd_run(mode: str, args: list[str]) -> int:
     ns = ap.parse_args(args)
     from .runner import run
     return run(
-        query_text=" ".join(ns.query), mode=mode, budget=ns.budget, warn=ns.warn,
+        query_text=" ".join(ns.query), mode=mode, budget=ns.budget,
         max_turns=ns.max_turns, max_waves=ns.max_waves, model=ns.model,
         api_key=ns.api_key, out=ns.out,
     )
@@ -76,7 +75,7 @@ def _cmd_resume(args: list[str]) -> int:
     ns = ap.parse_args(args)
     from .runner import run
     return run(
-        query_text=None, mode="resume", run_id=ns.run_id, budget=ns.budget, warn=ns.warn,
+        query_text=None, mode="resume", run_id=ns.run_id, budget=ns.budget,
         max_turns=ns.max_turns, max_waves=ns.max_waves, model=ns.model,
         api_key=ns.api_key, out=ns.out,
     )
