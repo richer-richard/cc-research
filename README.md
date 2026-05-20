@@ -1,107 +1,71 @@
 # cc-research
 
-**Multi-agent deep research on Claude models, with two front-ends that share one source of truth — packaged as its own self-hosted plugin marketplace.**
+cc-research runs deep, multi-agent research on Claude models. An orchestrator breaks your question into independent strands, sends a researcher to work on each strand in parallel, cross-checks what they find, and then writes a single report with citations. It comes in two forms that share the same agents and the same method: an interactive Claude Code plugin, and a command-line tool built on the Claude Agent SDK.
 
-A research loop — *orchestrator → parallel researcher subagents → triangulate → synthesize → cite → report* — built on **Claude models only** and **only built-in tools** (`WebSearch`, `WebFetch`, `Read`, `Grep`, `Glob`, `Write`, `Task`). No external research APIs, no MCP servers. Every run persists cited, per-strand evidence to `runs/<timestamp>/`, so it survives context compaction and is resumable. **Runs are uncapped by default** — set `--budget` only if you want a hard cost cap.
+It uses Claude models only, and only the built-in tools (WebSearch, WebFetch, Read, Grep, Glob, Write, and Task). There are no external research APIs and no MCP servers. Every run saves its evidence to disk under `runs/<timestamp>/`, so a run survives a restart and can be resumed later. By default a run has no spending cap, which lets a longer, deeper search take the time it needs.
 
-## Two front-ends
+## The two front-ends
 
-| | Front-end 1 — Plugin (interactive) | Front-end 2 — SDK (headless) |
-|---|---|---|
-| **How you run it** | `/research <query>` in Claude Code | `cc-research "<query>"` in a shell |
-| **Best for** | exploring interactively in your editor/TUI | automation, CI, scripts, batch runs |
-| **Billing meter** | Claude **chat subscription** | **Agent SDK credit** (OAuth) or **Console** (API key) |
-| **Progress** | orchestrator narrates phases in the TUI | phases/cost printed to stdout |
+The plugin is the better choice when you want to explore interactively inside Claude Code, and it draws on your Claude chat subscription. The command-line tool is the better choice for automation, scripts, and batch runs, and it draws on either your monthly Agent SDK credit (the default, through subscription sign-in) or the Console (if you choose to use an API key). Both run the same loop and load the same agents and skill from the `plugin/` directory, so nothing is duplicated between them.
 
-Both run the **same** agents and the **same** method, loaded from `plugin/` — no duplicated logic.
+## Install the plugin
+
+This repository is its own single-plugin marketplace, with the catalog at `.claude-plugin/marketplace.json`. From inside Claude Code:
 
 ```
-        ┌──────────────── shared core (plugin/) ────────────────┐
-        │ agents/{researcher, local-researcher, synthesizer}.md  │
-        │ skills/research-method/SKILL.md   commands/research.md  │
-        └───────────────┬───────────────────────────┬───────────┘
-                        │                           │
-   ┌────────────────────▼─────────────┐  ┌───────────▼───────────────────────┐
-   │ Plugin: /cc-research:research      │  │ SDK: cc-research "<query>"          │
-   │ + bare /research (synced)          │  │ loads agents via the SDK `agents`   │
-   │ + Stop-hook citation audit         │  │ option; injects SKILL as prompt     │
-   └────────────────────────────────────┘  └─────────────────────────────────────┘
+/plugin marketplace add richer-richard/cc-research
+/plugin install cc-research@cc-research
+/cc-research:research <your question>
 ```
 
-## Install via the self-hosted marketplace (Path 1)
+If you would also like the shorter `/research` alias available in every session, run `./scripts/sync.sh` once. It links `~/.claude/commands/research.md` to the plugin's command file. That alias still needs the plugin enabled, because the plugin is what provides the agents and the skill.
 
-This repo **is** its own single-plugin marketplace (`.claude-plugin/marketplace.json` at the root), published at **`github.com/richer-richard/cc-research`**. Install it from inside Claude Code:
+## Install the command-line tool
 
-```
-/plugin marketplace add richer-richard/cc-research      # 1. add the catalog
-/plugin install cc-research@cc-research                 # 2. install the plugin (or use the /plugin browser)
-/cc-research:research <your question>                   # 3. run it
-```
+This puts a `cc-research` command on your PATH. It needs Python 3.10 or newer.
 
-The plugin's `source` is the relative path `./plugin`, which resolves because the marketplace is added via Git (GitHub clones the whole repo). If you fork it, swap `richer-richard` for your own GitHub owner in the `add` command.
-
-### Publish & update (maintainer)
-1. Push this repo to `https://github.com/richer-richard/cc-research`.
-2. Ship updates by bumping the version in **all three** places — `plugin/.claude-plugin/plugin.json`, the `cc-research` entry in `.claude-plugin/marketplace.json`, and a new `CHANGELOG.md` entry — then `git push`.
-3. Users refresh with `/plugin marketplace update` and `/plugin` to upgrade.
-
-### Test locally before publishing
-```
-claude --plugin-dir ./plugin                       # load the plugin for one session
-# or exercise the marketplace path end-to-end:
-claude plugin marketplace add "$(pwd)"             # add this repo as a local marketplace
-claude plugin install cc-research@cc-research
-# cleanup: claude plugin uninstall cc-research -y && claude plugin marketplace remove cc-research
-```
-
-## Quickstart — Plugin
-After enabling the plugin (above), optionally expose the bare `/research` alias in every session:
 ```bash
-./scripts/sync.sh        # symlinks ~/.claude/commands/research.md -> plugin/commands/research.md
+pipx install "git+https://github.com/richer-richard/cc-research.git#subdirectory=sdk"
+# or, from a local clone:           pipx install ./sdk
+# or, into the current environment: pip install ./sdk
 ```
-Then in Claude Code:
-```
-/research What are the tradeoffs of RAG vs long-context for enterprise search?
-/research plan Compare managed vector databases for on-prem use
-/research resume 2026-05-20T14-03-10Z
-```
-The bare `/research` alias also requires the plugin to be enabled (it supplies the agents + skill).
 
-## Quickstart — SDK
-Install the `cc-research` CLI onto your PATH (Python ≥ 3.10):
+Then sign in and run a query:
+
 ```bash
-pipx install ./sdk                 # recommended: isolated install, puts `cc-research` on your PATH
-# or  pipx install "git+https://github.com/richer-richard/cc-research.git#subdirectory=sdk"   # straight from GitHub, no clone
-# or  pip install ./sdk            # into the current environment
-# or  pip install -e sdk           # editable, for development
-cc-research login                  # default: Sign in with Claude (OAuth subscription)
+cc-research login        # default is Sign in with Claude, using your subscription
 cc-research "How does speculative decoding affect LLM latency?"
 cc-research plan "Survey of agentic eval benchmarks"
 cc-research resume 2026-05-20T14-03-10Z
-cc-research whoami                 # active credential + billing meter
+cc-research whoami       # shows the active credential and which meter it bills
 ```
-With no credential configured, a run fails gracefully telling you to run `cc-research login` (it never crashes). See [`sdk/README.md`](sdk/README.md).
 
-## Command dispatch (both front-ends)
-The **first token** selects the mode. `plan` and `resume` are reserved **only** as the exact first token followed by a space — `cc-research "how teams plan sprints"` is a normal query. No colon/subdirectory subcommands (those are a known-broken Claude Code feature); dispatch is first-argument inside one file.
+If no credential is set up, a run stops politely and asks you to run `cc-research login` rather than crashing. There is more detail in [`sdk/README.md`](sdk/README.md).
 
-## Parallel dispatch (aim wide)
-The number of researchers is **derived from the plan, not fixed**: the orchestrator decomposes the query into the largest reasonable set of **independent** strands and dispatches **one researcher per strand in a single batched set of `Task` calls**, up to the per-wave ceiling, then a second wave for the rest. Each researcher owns one strand and writes only its own files. See `plugin/skills/research-method/SKILL.md`.
+## How a query is dispatched
 
-## Budgets (no default cap)
-**Runs are uncapped by default** — deeper, longer searches can spend what they need. `--budget <usd>` sets an optional hard cap. Structural rails (overridable): `--max-turns` 60, ≤5 web researchers/wave, ≤2 waves (`--max-waves`), ≤8 tool calls/researcher, ≤3 local researchers.
+The first word of your input selects the mode. The words `plan` and `resume` are treated as keywords only when one of them is the very first word followed by a space, so an ordinary question such as "how teams plan sprints" still runs a full search. There are no namespaced or subdirectory subcommands.
 
-## Three billing meters (distinct)
-- **Interactive plugin** → your Claude **chat subscription**.
-- **SDK via OAuth** → the plan's monthly **Agent SDK credit** (separate from chat limits; the SDK default).
-- **SDK via API key** → **Console** per-token billing.
+## How the research fans out
 
-## Evidence on disk — `runs/<timestamp>/`
-Per-strand files (one pair per researcher, never shared → no write races); no canonical merged files:
-`meta.json` · `plan.md` · `sources-<strand>.jsonl` · `claims-<strand>.jsonl` · `report.md` (inline `[#<id>]` citations + `## Sources`). The plugin's **Stop hook** blocks completion if `report.md` is missing or any `[#<id>]` citation lacks a backing source id in the `sources-*.jsonl` files.
+The number of researchers is decided by the plan rather than fixed ahead of time. The orchestrator splits your question into the largest sensible set of independent strands and sends one researcher per strand, all at once, up to five web researchers in a wave. If important gaps remain, it runs a second wave to fill them. Each researcher works on a single strand and writes only its own evidence files, which is what makes running many of them at the same time safe. The full method is written out in [`plugin/skills/research-method/SKILL.md`](plugin/skills/research-method/SKILL.md).
 
-## Internals
-The research method (loop phases, parallel dispatch, source-quality rubric, on-disk schema) lives in the skill at [`plugin/skills/research-method/SKILL.md`](plugin/skills/research-method/SKILL.md); the agent roster with pinned model tiers is in [`plugin/agents/`](plugin/agents); the SDK wiring (auth, credential resolution, runner) is in [`sdk/cc_research/`](sdk/cc_research).
+## Cost and limits
+
+A run has no dollar cap by default, so a deeper search can spend what it needs. You can set an optional hard cap with `--budget`. A few structural limits keep a run bounded and can all be overridden: 60 turns (`--max-turns`), at most five web researchers per wave, at most two waves (`--max-waves`), at most eight tool calls per researcher, and at most three local researchers.
+
+## How you are billed
+
+There are three separate meters. The interactive plugin draws on your Claude chat subscription. The command-line tool, when signed in over OAuth, draws on your plan's monthly Agent SDK credit, which is kept separate from the chat limits. The command-line tool with an API key bills per token through the Console.
+
+## What a run leaves on disk
+
+Each run writes a folder under `runs/<timestamp>/` containing run metadata in `meta.json`, the plan in `plan.md`, one sources file and one claims file per strand (`sources-<strand>.jsonl` and `claims-<strand>.jsonl`), and the final `report.md`. The report cites sources inline as `[#id]` and lists them under a Sources heading. In the plugin, a Stop hook checks the report when the turn ends and blocks it if the report is missing or if any citation has no matching source.
+
+## Where to look in the code
+
+The research method, meaning the loop, how researchers fan out, the source-quality rubric, and the on-disk format, lives in the skill at [`plugin/skills/research-method/SKILL.md`](plugin/skills/research-method/SKILL.md). The agents and their pinned model tiers are in [`plugin/agents/`](plugin/agents). The command-line wiring for auth, credential resolution, and the runner is in [`sdk/cc_research/`](sdk/cc_research).
 
 ## License
-[MIT](LICENSE) © 2026 Richard Huang.
+
+Released under the [MIT License](LICENSE), copyright 2026 Richard Huang.
