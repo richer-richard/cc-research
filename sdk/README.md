@@ -8,13 +8,19 @@ logic is duplicated.
 
 ## Install
 
+This puts the `cc-research` command on your PATH (Python ≥ 3.10):
+
 ```bash
-pip install -e sdk        # from the repo root (editable)
-# or, once published:  pip install cc-research
+pipx install ./sdk        # recommended: isolated install, `cc-research` on your PATH
+# or  pipx install "git+https://github.com/richer-richard/cc-research.git#subdirectory=sdk"   # straight from GitHub
+# or  pip install ./sdk   # into the active environment
+# or  pip install -e sdk  # editable, for development
+# or  pip install <wheel-url-from-the-GitHub-release>
 ```
 
-Requires Python ≥ 3.10. The `claude` CLI (Claude Code) must be installed for the
-OAuth login flow and is what the SDK wraps.
+`pipx` is the cleanest way to get a global `cc-research` command without polluting a
+project's environment. The `claude` CLI (Claude Code) must also be installed — it is
+what the SDK wraps and what powers the OAuth login flow.
 
 ## Authenticate
 
@@ -81,4 +87,4 @@ There are no canonical merged files — per-strand files are the evidence (one p
 - **SDK via OAuth** → the monthly **Agent SDK credit** (this tool's default).
 - **SDK via API key** → **Console** per-token billing.
 
-See the repo root `README.md` and `CLAUDE.md` for the full architecture.
+See the repo root `README.md` for the full architecture and the marketplace publish/install flow.

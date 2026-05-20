@@ -35,3 +35,7 @@ Thumbs.db
 *~
 .idea/
 .vscode/
+
+# Local-only Claude project memory (kept locally as CLAUDE.local.md, never published)
+CLAUDE.local.md
+CLAUDE.md

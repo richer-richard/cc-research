@@ -9,7 +9,7 @@ description = "Headless multi-agent deep research on Claude models — the Claud
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "cc-research maintainers" }]
+authors = [{ name = "Richard Huang" }]
 keywords = ["research", "claude", "agent-sdk", "multi-agent", "citations"]
 dependencies = [
   "claude-agent-sdk>=0.1.0",
@@ -21,8 +21,8 @@ dependencies = [
 cc-research = "cc_research.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/YOUR_GITHUB_USERNAME/cc-research"
-Repository = "https://github.com/YOUR_GITHUB_USERNAME/cc-research"
+Homepage = "https://github.com/richer-richard/cc-research"
+Repository = "https://github.com/richer-richard/cc-research"
 
 [tool.hatch.build.targets.wheel]
 packages = ["cc_research"]

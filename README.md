@@ -30,19 +30,18 @@ Both run the **same** agents and the **same** method, loaded from `plugin/` — 
 
 ## Install via the self-hosted marketplace (Path 1)
 
-This repo **is** its own single-plugin marketplace (`.claude-plugin/marketplace.json` at the root). After you push it to GitHub under your account, anyone installs it with:
+This repo **is** its own single-plugin marketplace (`.claude-plugin/marketplace.json` at the root), published at **`github.com/richer-richard/cc-research`**. Install it from inside Claude Code:
 
 ```
-/plugin marketplace add YOUR_GITHUB_USERNAME/cc-research      # add the catalog
-/plugin                                                       # open the browser, install "cc-research"
-#   …or non-interactively:
-claude plugin install cc-research@cc-research
+/plugin marketplace add richer-richard/cc-research      # 1. add the catalog
+/plugin install cc-research@cc-research                 # 2. install the plugin (or use the /plugin browser)
+/cc-research:research <your question>                   # 3. run it
 ```
 
-Replace `YOUR_GITHUB_USERNAME` with the GitHub account you push to (it's a placeholder in `marketplace.json` and here). The plugin's `source` is the relative path `./plugin`, which resolves when the marketplace is added via Git.
+The plugin's `source` is the relative path `./plugin`, which resolves because the marketplace is added via Git (GitHub clones the whole repo). If you fork it, swap `richer-richard` for your own GitHub owner in the `add` command.
 
 ### Publish & update (maintainer)
-1. Push this repo to `https://github.com/YOUR_GITHUB_USERNAME/cc-research`.
+1. Push this repo to `https://github.com/richer-richard/cc-research`.
 2. Ship updates by bumping the version in **all three** places — `plugin/.claude-plugin/plugin.json`, the `cc-research` entry in `.claude-plugin/marketplace.json`, and a new `CHANGELOG.md` entry — then `git push`.
 3. Users refresh with `/plugin marketplace update` and `/plugin` to upgrade.
 
@@ -69,8 +68,12 @@ Then in Claude Code:
 The bare `/research` alias also requires the plugin to be enabled (it supplies the agents + skill).
 
 ## Quickstart — SDK
+Install the `cc-research` CLI onto your PATH (Python ≥ 3.10):
 ```bash
-pip install -e sdk                 # from the repo root (Python ≥ 3.10)
+pipx install ./sdk                 # recommended: isolated install, puts `cc-research` on your PATH
+# or  pipx install "git+https://github.com/richer-richard/cc-research.git#subdirectory=sdk"   # straight from GitHub, no clone
+# or  pip install ./sdk            # into the current environment
+# or  pip install -e sdk           # editable, for development
 cc-research login                  # default: Sign in with Claude (OAuth subscription)
 cc-research "How does speculative decoding affect LLM latency?"
 cc-research plan "Survey of agentic eval benchmarks"
@@ -98,7 +101,7 @@ Per-strand files (one pair per researcher, never shared → no write races); no 
 `meta.json` · `plan.md` · `sources-<strand>.jsonl` · `claims-<strand>.jsonl` · `report.md` (inline `[#<id>]` citations + `## Sources`). The plugin's **Stop hook** blocks completion if `report.md` is missing or any `[#<id>]` citation lacks a backing source id in the `sources-*.jsonl` files.
 
 ## Internals
-See [`CLAUDE.md`](CLAUDE.md) for the full architecture, agent roster with pinned model tiers, the parallel-dispatch rule, the on-disk schema, the auth/credential-resolution order, the billing model, and the marketplace layout (repo-root `marketplace.json` vs `plugin/.claude-plugin/plugin.json`).
+The research method (loop phases, parallel dispatch, source-quality rubric, on-disk schema) lives in the skill at [`plugin/skills/research-method/SKILL.md`](plugin/skills/research-method/SKILL.md); the agent roster with pinned model tiers is in [`plugin/agents/`](plugin/agents); the SDK wiring (auth, credential resolution, runner) is in [`sdk/cc_research/`](sdk/cc_research).
 
 ## License
-MIT.
+[MIT](LICENSE) © 2026 Richard Huang.

@@ -48,10 +48,10 @@ def _read_json(path: Path):
         return None
 
 
-def _source_ids(run_dir: Path) -> set:
-    """Collect every `id` from every per-strand sources-*.jsonl file."""
+def _ids(run_dir: Path, glob_pat: str) -> set:
+    """Collect every `id` from matching per-strand JSONL files."""
     ids = set()
-    for path in run_dir.glob("sources-*.jsonl"):
+    for path in run_dir.glob(glob_pat):
         try:
             text = path.read_text(encoding="utf-8")
         except Exception:
@@ -121,7 +121,8 @@ def main() -> None:
 
     report_text = report_path.read_text(encoding="utf-8", errors="replace")
     cited = _cited_ids(report_text)
-    source_ids = _source_ids(run)
+    source_ids = _ids(run, "sources-*.jsonl")
+    claim_ids = _ids(run, "claims-*.jsonl")
 
     if not cited:
         _block(
@@ -132,10 +133,14 @@ def main() -> None:
     unbacked = sorted(cited - source_ids)
     if unbacked:
         preview = ", ".join(unbacked[:10])
+        hint = ""
+        if any(u in claim_ids for u in unbacked):
+            hint = (" Some are CLAIM ids (…-c<n>), not source ids — cite the source ids from "
+                    "each claim's source_ids array instead.")
         _block(
-            f"report.md cites {len(unbacked)} source id(s) with no backing entry in any "
-            f"sources-*.jsonl: {preview}. Add the missing sources (with matching \"id\") or "
-            "fix the citations so every [#<id>] resolves."
+            f"report.md cites {len(unbacked)} id(s) with no backing entry in any "
+            f"sources-*.jsonl: {preview}.{hint} Add the missing sources or fix the citations "
+            "so every [#<id>] resolves to a source id."
         )
 
     _allow()

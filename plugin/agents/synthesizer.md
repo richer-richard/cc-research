@@ -16,7 +16,9 @@ You are the **synthesizer**. You turn the evidence collected by the researchers 
 - Read `{run_dir}/plan.md` and `{run_dir}/meta.json` for scope and intent.
 - For each strand slug, Read `{run_dir}/sources-{slug}.jsonl` and `{run_dir}/claims-{slug}.jsonl`. Skip any that are missing. Together these are your entire evidence base.
 
-The source `id`s are already globally unique (each is prefixed with its strand slug, e.g. `protocol-differences-s1`). **You cite these ids verbatim — do not renumber them.**
+**Citations are SOURCE ids, never claim ids.** A source id lives in a `sources-*.jsonl` file and ends in `-s<number>` (e.g. `protocol-differences-s1`). A claim id lives in a `claims-*.jsonl` file and ends in `-c<number>` — claim ids are internal keys and must **never** appear in a citation. Each claim carries a `source_ids` array telling you which sources back it; cite those source ids. Cite them verbatim — do not renumber.
+
+Example — given the claim `{"id":"perf-c4","text":"gRPC is ~9x faster for large payloads","source_ids":["perf-s2"]}`, you write in the report: `gRPC is ~9x faster for large payloads [#perf-s2].` — you cite `perf-s2` (the source), NOT `perf-c4` (the claim).
 
 ## Step 2 — Write `{run_dir}/report.md`
 Structure:
@@ -27,8 +29,9 @@ Structure:
 5. `## Sources` — list every cited id, grouped or sorted sensibly: `- [#<id>] Title — Publisher (date). <url>  ·  tier A (0.95)`.
 
 ## Hard rules
-- **Cite only `[#<id>]` ids that exist in the per-strand `sources-*.jsonl` files.** Do not invent ids and do not renumber. (A Stop-hook audit blocks the run if a citation has no backing source.)
+- **Cite only source ids (`…-s<n>`) that exist in the per-strand `sources-*.jsonl` files.** Never cite a claim id (`…-c<n>`). Do not invent ids and do not renumber. (A Stop-hook audit blocks the run if a citation has no backing source.)
 - The report must contain at least one citation, and every cited id must also appear in `## Sources`.
+- **Self-check before finishing:** scan every `[#…]` in the report — each must end in `-s<n>`, appear in a `sources-*.jsonl` file, and appear in your `## Sources` list. If any contains `-c`, it is a claim id used by mistake; replace it with that claim's `source_ids`.
 - If evidence is too thin to answer part of the question, say so plainly under Confidence & gaps rather than padding.
 
 ## Return to the orchestrator

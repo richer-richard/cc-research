@@ -1,7 +1,7 @@
 {
   "name": "cc-research",
   "owner": {
-    "name": "YOUR_GITHUB_USERNAME"
+    "name": "Richard Huang"
   },
   "description": "Self-hosted single-plugin marketplace for cc-research — multi-agent deep research on Claude models.",
   "plugins": [
