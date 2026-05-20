@@ -1,0 +1,14 @@
+# Research run artifacts (evidence is regenerated per run)
+runs/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+
+# Credentials must never be committed
+**/credentials.json
+.env

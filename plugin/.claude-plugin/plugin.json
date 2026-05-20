@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "cc-research",
+  "version": "0.1.0",
+  "description": "Multi-agent deep research on Claude models: orchestrator -> parallel researcher subagents -> triangulate -> synthesize -> cite -> report. Built-in tools only (WebSearch, WebFetch, Read, Grep, Glob, Write, Task); no external research APIs or MCP servers.",
+  "author": {
+    "name": "cc-research maintainers"
+  },
+  "homepage": "https://github.com/richard01172000/cc-research",
+  "repository": "https://github.com/richard01172000/cc-research",
+  "license": "MIT",
+  "keywords": ["research", "deep-research", "multi-agent", "subagents", "citations"]
+}

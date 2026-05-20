@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cc-research"
+version = "0.1.0"
+description = "Headless multi-agent deep research on Claude models — the Claude Agent SDK front-end of cc-research."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "cc-research maintainers" }]
+keywords = ["research", "claude", "agent-sdk", "multi-agent", "citations"]
+dependencies = [
+  "claude-agent-sdk>=0.1.0",
+  "httpx[socks]>=0.27",
+  "keyring>=24",
+]
+
+[project.scripts]
+cc-research = "cc_research.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/richard01172000/cc-research"
+Repository = "https://github.com/richard01172000/cc-research"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cc_research"]

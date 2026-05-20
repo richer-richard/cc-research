@@ -1,0 +1,218 @@
+"""Headless orchestrator: builds Agent SDK options from the shared core and
+drives the research loop, narrating each phase to stdout.
+
+Single source of truth: the subagents come from ``plugin/agents/*.md`` (via
+``coreloader.load_agents`` → the SDK ``agents`` option) and the method comes from
+``plugin/skills/research-method/SKILL.md`` (injected into the system prompt).
+The same files power the interactive plugin. The dollar/turn caps are enforced
+natively by ``max_budget_usd`` / ``max_turns``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+from pathlib import Path
+
+from . import auth, runs
+
+# Built-in tools only — no external research APIs, no MCP.
+ALLOWED_TOOLS = ["Task", "WebSearch", "WebFetch", "Read", "Write", "Grep", "Glob", "TodoWrite"]
+
+
+def _system_append(method: str) -> str:
+    return (
+        "You are the cc-research ORCHESTRATOR running headless via the Claude Agent SDK. "
+        "Follow the research method below EXACTLY for the requested mode. Narrate every "
+        "phase in plain prose — your text is streamed live to the user's terminal, so it is "
+        "the primary progress signal. Spawn subagents with the Task tool: `researcher` "
+        "(web), `local-researcher` (local files), `synthesizer` (final report). Persist all "
+        "evidence to the run directory; the synthesizer reads from disk, not from your "
+        "context.\n\n=== RESEARCH METHOD (single source of truth) ===\n\n" + method
+    )
+
+
+def _prompt(mode: str, query_text: str, run_dir: Path, budget: float, max_waves: int) -> str:
+    rd = str(run_dir)
+    if mode == "plan":
+        return (
+            f"PLAN-ONLY run. Question:\n\n{query_text}\n\n"
+            f"Use this exact run directory (already created, with meta.json): {rd}\n"
+            f"Do SCOPE and PLAN only: refine meta.json if needed and write plan.md (scope, "
+            f"success criteria, the strand list, per-strand budgets). Then STOP — do NOT "
+            f"retrieve. Print the plan and tell the user how to resume "
+            f"(`cc-research resume {run_dir.name}`)."
+        )
+    if mode == "resume":
+        return (
+            f"RESUME the research run at: {rd}\n"
+            f"Read meta.json, plan.md, and any existing strands/* shards. Determine the first "
+            f"unfinished phase and continue to completion: run remaining/again-needed "
+            f"researchers for gaps (respect the wave cap of {max_waves}), then the synthesizer "
+            f"so report.md exists with [S<n>] citations backed by sources.jsonl. Narrate as you go."
+        )
+    # full
+    return (
+        f"Research this question end to end. Question:\n\n{query_text}\n\n"
+        f"Use this exact run directory (already created, with meta.json): {rd}\n"
+        f"Write plan.md and all evidence there. Budget cap ${budget:.2f}; at most {max_waves} "
+        f"wave(s). Spawn researchers in parallel via Task, triangulate, then have the "
+        f"synthesizer write report.md. Ensure every [S<n>] citation in report.md is backed by "
+        f"an entry in sources.jsonl. Narrate each phase."
+    )
+
+
+def _banner(mode, source, billing, budget, warn, max_turns, max_waves, run_dir, model) -> str:
+    return (
+        "cc-research — headless deep research\n"
+        f"  mode    : {mode}\n"
+        f"  auth    : {source}\n"
+        f"  billing : {billing}\n"
+        f"  model   : {model} (orchestrator); researcher=sonnet, local=haiku, synth=opus\n"
+        f"  budget  : hard ${budget:.2f} (warn ${warn:.2f}) · max_turns {max_turns} · max_waves {max_waves}\n"
+        f"  run dir : {run_dir}\n"
+        + "-" * 60
+    )
+
+
+def _tool_line(block) -> str:
+    name = getattr(block, "name", "") or "tool"
+    inp = getattr(block, "input", {}) or {}
+
+    def clip(value, n=72):
+        return (str(value)[:n] + "…") if value and len(str(value)) > n else str(value or "")
+
+    if name in ("Task", "Agent"):
+        who = inp.get("subagent_type") or inp.get("agent") or inp.get("agent_type") or "subagent"
+        what = inp.get("description") or inp.get("prompt") or ""
+        return f"  ⮑ {name} → {who}: {clip(what)}"
+    if name == "WebSearch":
+        return f"  ⮑ WebSearch: {clip(inp.get('query'))}"
+    if name == "WebFetch":
+        return f"  ⮑ WebFetch: {clip(inp.get('url'))}"
+    if name in ("Write", "Read"):
+        return f"  ⮑ {name}: {clip(inp.get('file_path'))}"
+    if name in ("Grep", "Glob"):
+        return f"  ⮑ {name}: {clip(inp.get('pattern') or inp.get('path'))}"
+    if name == "TodoWrite":
+        return "  ⮑ TodoWrite (updating task list)"
+    return f"  ⮑ {name}"
+
+
+async def _drive(sdk, options, prompt, warn) -> int:
+    final = None
+    try:
+        async for msg in sdk.query(prompt=prompt, options=options):
+            cls = type(msg).__name__
+            if cls == "AssistantMessage":
+                for block in getattr(msg, "content", []) or []:
+                    bn = type(block).__name__
+                    if bn == "TextBlock":
+                        text = getattr(block, "text", "")
+                        if text.strip():
+                            print(text, flush=True)
+                    elif bn == "ToolUseBlock":
+                        print(_tool_line(block), flush=True)
+            elif cls == "ResultMessage":
+                final = msg
+    except Exception as exc:
+        print(f"\n[run error] {exc}", file=sys.stderr)
+        return 1
+
+    if final is not None:
+        cost = getattr(final, "total_cost_usd", None)
+        turns = getattr(final, "num_turns", None)
+        subtype = getattr(final, "subtype", "") or ""
+        parts = [f"\n— run finished: {subtype or 'done'}"]
+        if turns is not None:
+            parts.append(f"{turns} turns")
+        if cost is not None:
+            parts.append(f"${cost:.4f}")
+        print(", ".join(parts))
+        if subtype == "error_max_budget":
+            print("  (hard budget cap reached — increase with --budget)")
+        elif subtype == "error_max_turns":
+            print("  (max turns reached — increase with --max-turns)")
+        if cost is not None and cost > warn:
+            print(f"  note: cost ${cost:.2f} crossed the ${warn:.2f} warning line")
+    return 0
+
+
+def run(query_text, mode, run_id=None, budget=5.0, warn=3.0, max_turns=60,
+        max_waves=2, model="sonnet", api_key=None, out=None) -> int:
+    # 1) credentials (resolve + apply, scrubbing API key on OAuth paths)
+    try:
+        source, billing = auth.prepare(api_key)
+    except auth.NoCredential:
+        print("No Claude credential found.", file=sys.stderr)
+        print("Run `cc-research login` (Sign in with Claude is recommended).", file=sys.stderr)
+        return 2
+
+    # 2) shared core
+    from . import coreloader
+    try:
+        plugin = coreloader.plugin_dir()
+        method = coreloader.read_method()
+    except coreloader.CoreNotFound as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    # 3) SDK
+    try:
+        import claude_agent_sdk as sdk
+    except Exception as exc:
+        print(f"error: claude-agent-sdk not importable ({exc}). Try: pip install claude-agent-sdk",
+              file=sys.stderr)
+        return 2
+    agents = coreloader.load_agents()
+
+    out_dir = Path(out or os.getcwd()).resolve()
+
+    # 4) run directory
+    if mode == "resume":
+        try:
+            run_dir = runs.find_run(out_dir, run_id)
+        except FileNotFoundError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        meta = runs.read_meta(run_dir)
+        query_text = query_text or meta.get("query", "")
+    else:
+        run_dir = runs.create_run(out_dir, query_text, mode, budget, max_turns, max_waves)
+
+    print(_banner(mode, source, billing, budget, warn, max_turns, max_waves, run_dir, model), flush=True)
+    print(f"  (shared core: {plugin})\n", flush=True)
+
+    # 5) options
+    options = sdk.ClaudeAgentOptions(
+        system_prompt={"type": "preset", "preset": "claude_code", "append": _system_append(method)},
+        agents=agents,
+        allowed_tools=ALLOWED_TOOLS,
+        max_turns=max_turns,
+        max_budget_usd=budget,
+        model=model,
+        permission_mode="bypassPermissions",  # headless: no human to approve tool calls
+        setting_sources=[],                    # hermetic: ignore ambient user/project settings
+        cwd=str(out_dir),
+    )
+    prompt = _prompt(mode, query_text, run_dir, budget, max_waves)
+
+    # 6) drive the loop
+    rc = asyncio.run(_drive(sdk, options, prompt, warn))
+
+    # 7) summarize + status
+    summary = runs.summarize(run_dir)
+    if mode != "plan" and summary["report_exists"]:
+        runs.set_status(run_dir, "complete")
+    print("\n" + "-" * 60)
+    if mode == "plan":
+        print(f"Plan written to {run_dir}/plan.md")
+        print(f"Resume with: cc-research resume {run_dir.name}")
+    elif summary["report_exists"]:
+        print(f"Report : {summary['report_path']}")
+        print(f"Evidence: {summary['n_sources']} sources, {summary['n_claims']} claims in {run_dir}")
+    else:
+        print(f"No report.md was produced. Inspect {run_dir} and resume with: "
+              f"cc-research resume {run_dir.name}")
+    return rc
