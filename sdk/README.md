@@ -56,10 +56,12 @@ the API key, since it outranks the OAuth token in Claude Code's own precedence).
 cc-research "What are the tradeoffs of RAG vs long-context for enterprise search?"
 cc-research plan "Compare vector databases for on-prem deployments"
 cc-research resume 2026-05-20T14-03-10Z
+cc-research --citation-style apa "Survey of agentic eval benchmarks"   # APA reference section
 ```
 
 Flags: `--budget` (optional hard cost cap in USD; **default: none — runs are
-uncapped**), `--max-turns` (60), `--max-waves` (2), `--model` (orchestrator,
+uncapped**), `--max-turns` (60), `--max-waves` (2), `--citation-style`
+(`inline`|`mla`|`apa`|`chicago`, default `inline`), `--model` (orchestrator,
 default `sonnet`), `--api-key`, `--out` (where `runs/` is created). When set,
 `--budget`/`--max-turns` are enforced natively by the SDK (`max_budget_usd` /
 `max_turns`).
@@ -74,11 +76,11 @@ Each run writes to `runs/<timestamp>/`:
 
 | file | written by | contents |
 |------|-----------|----------|
-| `meta.json` | runner | run metadata (mode, budget, status) |
+| `meta.json` | runner | run metadata (mode, budget, status, citation_style) |
 | `plan.md` | orchestrator | scope, independent strands, per-strand budgets |
 | `sources-<strand>.jsonl` | researcher (one per strand) | that strand's scored sources (`id`: `<strand>-s1`…) |
 | `claims-<strand>.jsonl` | researcher (one per strand) | that strand's atomic claims |
-| `report.md` | synthesizer | final report with `[#<id>]` citations + `## Sources` |
+| `report.md` | synthesizer | final report with `[#<id>]` citations + a reference section (heading per `citation_style`) |
 
 There are no canonical merged files — per-strand files are the evidence (one pair per researcher, never shared → no write races), and the synthesizer reads all of them.
 

@@ -6,4 +6,4 @@ plugin, sharing one source of truth: the agent definitions and the
 adds headless plumbing (CLI, auth, run-dir bookkeeping, phase narration).
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

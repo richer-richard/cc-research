@@ -28,7 +28,8 @@ def runs_root(out_dir) -> Path:
     return Path(out_dir) / "runs"
 
 
-def create_run(out_dir, query: str, mode: str, budget: float, max_turns: int, max_waves: int) -> Path:
+def create_run(out_dir, query: str, mode: str, budget: float, max_turns: int, max_waves: int,
+               citation_style: str = "inline") -> Path:
     run_id = new_run_id()
     run_dir = runs_root(out_dir) / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -36,6 +37,7 @@ def create_run(out_dir, query: str, mode: str, budget: float, max_turns: int, ma
         "run_id": run_id,
         "query": query,
         "mode": mode,
+        "citation_style": citation_style,
         "expect_report": mode == "full",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "budget_usd": budget,

@@ -29,54 +29,78 @@ Reserved-word rule: `plan` / `resume` are special **only** when they are the exa
 - **≤ 3 local researchers** total.
 - "Aim wide" operates **within** these structural rails: dispatch as many independent strands as the query warrants up to the per-wave ceiling, then use a second wave for the rest.
 
+## Citation styles (output formatting, not a substrate change)
+The report **body** always uses the `[#<source-id>]` sigil for every citation style — this never changes and is exactly what the Stop-hook audit checks. The `citation_style` selects only how the **reference section** at the end is formatted:
+- **inline** (default) — heading `## Sources`; entry `- [#id] Title — Publisher (date). <url>  ·  tier A (0.95)` (keeps the quality-tier annotation).
+- **mla** — heading `## Works Cited`; `- [#id] Author. "Title." Container/site, Date, URL.`
+- **apa** — heading `## References`; `- [#id] Author. (Date). Title. Container/site. URL`
+- **chicago** — heading `## Bibliography`; author-date: `- [#id] Author. Date. "Title." Container/site. URL.`
+
+`[#id]` stays the entry key in every style so in-body citations resolve to a reference entry; only `inline` keeps the tier annotation. Default is `inline` (current behavior). The choice is recorded in `meta.json` as `citation_style` and consumed by the synthesizer.
+
 ## On-disk evidence schema — `runs/<run_id>/`
 `run_id` is a UTC timestamp slug, e.g. `2026-05-20T14-03-10Z` (no colons, filesystem-safe).
-- `meta.json` — run metadata: `{"run_id","query","mode","expect_report":bool,"created_at","budget_usd":null|num,"max_turns","max_waves","status"}`.
+- `meta.json` — run metadata: `{"run_id","query","mode","citation_style","expect_report":bool,"created_at","budget_usd":null|num,"max_turns","max_waves","status"}`.
 - `plan.md` — scope, success criteria, the independent strand list (with slugs), and the per-strand budget.
-- `sources-<strand>.jsonl` — one file **per researcher/strand** (never shared). Rows: `{"id":"<strand>-s1","url","title","publisher","date","quality_tier","quality_score","accessed_at","note"}`. The `id` is globally unique because it is prefixed with the strand slug.
-- `claims-<strand>.jsonl` — one file per researcher/strand. Rows: `{"id":"<strand>-c1","strand","text","source_ids":[...],"confidence","stance"}`.
-- `report.md` — the final cited report (full mode only). Inline citations are `[#<source-id>]` and must resolve to ids in the `sources-*.jsonl` files; ends with a `## Sources` section.
+- `sources-<strand>.jsonl` — one file **per researcher/strand** (never shared). Rows: `{"id":"<strand>-s1","url","title","author","publisher","container","site_name","date","quality_tier","quality_score","accessed_at","note"}`. `author`/`container`/`site_name` may be `null`; they feed the reference section. The `id` is globally unique because it is prefixed with the strand slug.
+- `claims-<strand>.jsonl` — one file per researcher/strand. Rows: `{"id":"<strand>-c1","strand","text","source_ids":[...],"confidence","stance","adjacent":bool}`. `adjacent` (default `false`) marks an in-source fact a researcher captured just outside its strand question.
+- `report.md` — the final cited report (full mode only). In-body citations are `[#<source-id>]` for **every** citation style and must resolve to ids in the `sources-*.jsonl` files; ends with a reference section whose heading matches `citation_style` (`## Sources` / `## Works Cited` / `## References` / `## Bibliography`).
 
 There are **no** canonical merged `sources.jsonl`/`claims.jsonl` files: per-strand files are the evidence, and the synthesizer reads all of them. Per-strand files also prevent write races between parallel researchers (each researcher owns its two files exclusively).
 
 ## The loop
 
 ### 1 — Scope
-Restate the question and define success criteria. Create the run directory and write `meta.json` and an initial `plan.md`. Decide whether local files are relevant (if so, plan some local strands). Narrate: **"Scoping: <one-line restatement>."**
+**First, settle the citation style.** If `meta.json` does not already record a `citation_style` and you are running interactively (the plugin), use the **AskUserQuestion** tool to ask once which style they want — **inline** (default), **MLA**, **APA**, or **Chicago**. AskUserQuestion is a tool call, so it does **not** end your turn; the Stop-hook audit never fires mid-ask (a plain prose question that ended the turn could otherwise block on whatever run is latest on disk — e.g. an earlier unfinished run). Running **headless** (the SDK), `citation_style` is always supplied (flag or default `inline`) and AskUserQuestion is unavailable — **never ask**.
+
+Then restate the question and define success criteria. Create the run directory and write `meta.json` (including the chosen `citation_style`) and an initial `plan.md`. Decide whether local files are relevant (if so, plan some local strands). Seed your TodoWrite progress list now (see **Progress tracking (TodoWrite)** below). Narrate: **"Scoping: <one-line restatement>."**
 
 ### 2 — Plan
 Decompose the question into the largest reasonable set of **independent** strands (see Parallel Dispatch below), each a focused sub-question with a short kebab slug (e.g. `protocol-differences`, `performance-adoption`, `security-risks`). Give each a tool-call budget (≤ 8). Write the strands and budgets into `plan.md`. Narrate: **"Planning N strands: <slugs>."**
 > If mode is **plan**, STOP here. Tell the user the plan is in `runs/<id>/plan.md` and how to resume (`/research resume <id>` or `cc-research resume <id>`).
 
 ### 3 — Retrieve (wave 1)
-Dispatch one `researcher` per independent web strand **in a single batched set of `Task` calls** so they run concurrently (≤ 5 in a wave). If you planned local strands, dispatch `local-researcher`s too (≤ 3). Give each subagent a fully self-contained prompt with its `run_dir`, `strand` slug, `question`, and the 8-call budget. For local strands, the `local-researcher` returns its rows as text — you Write them to `sources-<slug>.jsonl` / `claims-<slug>.jsonl` yourself (Haiku stays read-only on disk). Narrate: **"Dispatching N researchers in parallel (wave 1)."**
+**Frame first.** Run **one** quick orienting `WebSearch` to identify the single dominant cross-cutting development relevant to the question, and distill it into a one-sentence **framing fact**. (This is the only orchestrator search here, and it does not run in plan-only mode, which stops after Plan.)
+
+Then dispatch one `researcher` per independent web strand **in a single batched set of `Task` calls** so they run concurrently (≤ 5 in a wave). If you planned local strands, dispatch `local-researcher`s too (≤ 3). Give each subagent a fully self-contained prompt with its `run_dir`, `strand` slug, `question`, the 8-call budget, **and the framing fact** (pasted verbatim as shared context — shared input, not a cross-strand dependency, so it never couples the strands). For local strands, the `local-researcher` returns its rows as text — you Write them to `sources-<slug>.jsonl` / `claims-<slug>.jsonl` yourself (Haiku stays read-only on disk). Flip each strand's todo to `in_progress` as you dispatch and `completed` as it returns. Narrate: **"Dispatching N researchers in parallel (wave 1)."**
 
 ### 4 — Triangulate / gap-check
 Read the per-strand files. Check coverage against the success criteria: which sub-questions are answered with **≥ 2 independent, good-tier sources**, which rest on a single or weak (C/D) source, and which are unanswered. List the concrete gaps. Narrate: **"Wave 1 done, M gaps: <short list>."**
+
+**Forward-looking pass (only when the question has a forward dimension).** Researchers stay inside their 8-call budget, so *you* (the orchestrator) gather the outlook. For each main entity/subject, capture the **market-implied or consensus expected path** and **at least one named-institution / named-expert forecast**, and note where forecasts **disagree**. Persist them as an `outlook` strand via the normal per-strand mechanism — Write `sources-outlook.jsonl` / `claims-outlook.jsonl` with ids `outlook-s1`, `outlook-c1`, … in the same schema (real, scored sources) — so the figures become citable evidence. Skip this pass cleanly when there is no forward dimension; never fabricate forecasts.
+
+**Recency self-check (before synthesis).** For each key figure, statistic, or series the report will anchor on, quickly confirm no newer release exists. Refresh the relevant strand if you find one; otherwise flag the anchor as possibly stale so the synthesizer can say so.
 
 ### 5 — Optional wave 2
 If there are real gaps AND waves used < 2 (and any `--budget` allows), dispatch a second, **targeted** batch of researchers (new strand slugs like `<topic>-followup`) aimed only at the gaps. Narrate: **"Wave 1 done, M gaps, starting wave 2."** Otherwise narrate: **"Coverage sufficient; proceeding to synthesis."**
 
 ### 6 — Synthesize
-Dispatch the `synthesizer` (Opus) once, passing `run_dir`, the original `query`, and the explicit list of all strand slugs that ran. It reads every per-strand file and writes `report.md`, citing source ids verbatim as `[#<id>]`. Narrate: **"Synthesizing report from the strand files."**
+Dispatch the `synthesizer` (Opus) once, passing `run_dir`, the original `query`, the explicit list of all strand slugs that ran (include `outlook` if you wrote one), and the `citation_style` from `meta.json`. It reads every per-strand file and writes `report.md`, citing source ids verbatim as `[#<id>]` and formatting the reference section per the style. Narrate: **"Synthesizing report from the strand files."**
 
 ### 7 — Cite (enforced)
-The synthesizer must cite only `[#<id>]` ids that exist in the `sources-*.jsonl` files and list them under `## Sources`. The plugin's Stop hook re-checks this and blocks the turn if any citation is unbacked. If blocked, fix the offending citations/sources and finish.
+The synthesizer must cite only `[#<id>]` ids that exist in the `sources-*.jsonl` files and list every cited id under the reference section (heading per `citation_style`: `## Sources` / `## Works Cited` / `## References` / `## Bibliography`). The Stop-hook audit checks only the in-body `[#<id>]` markers against the `sources-*.jsonl` ids — it is style-agnostic — and blocks the turn if any citation is unbacked. If blocked, fix the offending citations/sources and finish.
 
 ### 8 — Package
 Update `meta.json` `status` to `complete`. Narrate: **"Report written to runs/<id>/report.md."** Give the user a 3–5 line summary and the path.
+
+## Progress tracking (TodoWrite)
+Alongside the prose status lines (which stay — they are the primary TUI signal), maintain a **TodoWrite** list as the live tracker. You, the orchestrator, own it; **subagents never get TodoWrite**.
+
+Seed it at Scope with one todo per **phase** — Scope, Plan, Wave 1, Triangulate, Wave 2, Synthesize, Cite, Package — and add **one todo per strand** once the plan exists. Flip a todo to `in_progress` when you enter that phase or dispatch that strand's researcher, and to `completed` when the phase finishes or the researcher returns its files. Keep roughly one item `in_progress` at a time.
+
+On **resume**, rebuild the list **from disk, never from a prior session**: read `meta.json` (`status`) and see which `sources-<strand>.jsonl` already exist — mark strands that have files `completed` and the rest `pending`, and set the phase todos to match how far the run got. Then continue from the first unfinished phase.
 
 ## Parallel Dispatch (original to cc-research)
 
 The number of researchers is **not fixed** — derive it from the plan. Decompose the query into the largest reasonable set of **independent** strands, then send **one researcher per strand**, all in a **single batched set of `Task` calls** so they run concurrently. A rich query should yield **many** researchers, not two or three. **Aim wide**: the default instinct to spawn only a couple of agents is wrong for research. Spawn one per genuine facet of the question, up to the per-wave ceiling (5 web + 3 local); push the remainder into a second wave.
 
-**Independence test.** A strand is independent if it can be investigated **without** another strand's findings. If two strands each need the other's output, they are coupled: either merge them into one researcher, or sequence them across waves (wave 1 produces what wave 2 needs). **Never split coupled work across parallel agents** — they would each guess at the other's half and you would get incoherent evidence.
+**Independence test.** A strand is independent if it can be investigated **without** another strand's findings. If two strands each need the other's output, they are coupled: either merge them into one researcher, or sequence them across waves (wave 1 produces what wave 2 needs). **Never split coupled work across parallel agents** — they would each guess at the other's half and you would get incoherent evidence. The shared **framing fact** handed to every researcher is **not** a dependency — it is identical context given to all, not one strand's output feeding another.
 
 **Batch, don't trickle.** Issue all of a wave's `Task` calls together, in one step — not one at a time. One-at-a-time dispatch serializes what should be concurrent and wastes wall-clock time.
 
 **Per-researcher contract (this is what makes many-at-once safe):**
 - **Exactly one strand.** Each researcher owns a single sub-question.
-- **Self-contained prompt.** A subagent does **not** inherit the session's history, so paste everything it needs: the strand question, the run_dir, its slug, and its tool-call budget. Do not refer to "the plan above" or prior messages.
+- **Self-contained prompt.** A subagent does **not** inherit the session's history, so paste everything it needs: the strand question, the run_dir, its slug, its tool-call budget, and the shared framing fact. Do not refer to "the plan above" or prior messages.
 - **Writes only its own files.** Each researcher writes `sources-<strand>.jsonl` and `claims-<strand>.jsonl` and touches nothing else. No shared file is ever appended to, so parallel writes can never race.
 - **Fixed return format.** The researcher returns a short prose summary; the evidence itself goes to its files, not into the return value.
 - **Self-check before returning.** It confirms both files are written and that every claim's `source_ids` resolve to ids in its own sources file.

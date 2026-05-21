@@ -31,6 +31,7 @@ Run / plan / resume flags:
   --budget FLOAT   optional hard cost cap in USD (default: none — runs are uncapped)
   --max-turns INT  max agent turns (default 60)
   --max-waves INT  max research waves (default 2)
+  --citation-style S  reference-section style: inline|mla|apa|chicago (default inline)
   --model NAME     orchestrator model alias/id (default sonnet)
   --api-key KEY    use this API key for this run (overrides stored creds; Console billing)
   --out DIR        directory in which runs/ is created (default: current directory)
@@ -49,6 +50,9 @@ def _add_run_flags(ap: argparse.ArgumentParser) -> None:
                     help="optional hard cost cap in USD (default: none — uncapped)")
     ap.add_argument("--max-turns", type=int, default=60, dest="max_turns")
     ap.add_argument("--max-waves", type=int, default=2, dest="max_waves")
+    ap.add_argument("--citation-style", choices=["inline", "mla", "apa", "chicago"],
+                    default=None, dest="citation_style",
+                    help="reference-section style (default: inline)")
     ap.add_argument("--model", default="sonnet")
     ap.add_argument("--api-key", default=None, dest="api_key")
     ap.add_argument("--out", default=None)
@@ -64,7 +68,7 @@ def _cmd_run(mode: str, args: list[str]) -> int:
     return run(
         query_text=" ".join(ns.query), mode=mode, budget=ns.budget,
         max_turns=ns.max_turns, max_waves=ns.max_waves, model=ns.model,
-        api_key=ns.api_key, out=ns.out,
+        api_key=ns.api_key, out=ns.out, citation_style=ns.citation_style,
     )
 
 
@@ -77,7 +81,7 @@ def _cmd_resume(args: list[str]) -> int:
     return run(
         query_text=None, mode="resume", run_id=ns.run_id, budget=ns.budget,
         max_turns=ns.max_turns, max_waves=ns.max_waves, model=ns.model,
-        api_key=ns.api_key, out=ns.out,
+        api_key=ns.api_key, out=ns.out, citation_style=ns.citation_style,
     )
 
 

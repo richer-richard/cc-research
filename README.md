@@ -50,6 +50,12 @@ The first word of your input selects the mode. The words `plan` and `resume` are
 
 The number of researchers is decided by the plan rather than fixed ahead of time. The orchestrator splits your question into the largest sensible set of independent strands and sends one researcher per strand, all at once, up to five web researchers in a wave. If important gaps remain, it runs a second wave to fill them. Each researcher works on a single strand and writes only its own evidence files, which is what makes running many of them at the same time safe. The full method is written out in [`plugin/skills/research-method/SKILL.md`](plugin/skills/research-method/SKILL.md).
 
+## Citation styles and live progress
+
+The report body always marks citations inline as `[#id]`, but you can choose how the reference section at the end is formatted: `inline` (the default, a Sources list with a quality-tier note on each entry), `mla` (Works Cited), `apa` (References), or `chicago` (Bibliography, author-date). In the plugin the orchestrator asks once near the start of a run and remembers your choice; on the command line you pass `--citation-style inline|mla|apa|chicago`. The choice is saved in `meta.json`, so a resumed run keeps the same style. To support the author-based styles, each source now also records its author and, when relevant, its container or site name.
+
+As a run proceeds, the orchestrator keeps a live task list (via TodoWrite) with one item per phase and one per research strand, flipping each to in-progress and then done as the work lands. The prose status lines are still there; the task list just makes the shape of a long run easier to follow at a glance.
+
 ## Cost and limits
 
 A run has no dollar cap by default, so a deeper search can spend what it needs. You can set an optional hard cap with `--budget`. A few structural limits keep a run bounded and can all be overridden: 60 turns (`--max-turns`), at most five web researchers per wave, at most two waves (`--max-waves`), at most eight tool calls per researcher, and at most three local researchers.
@@ -60,7 +66,7 @@ There are three separate meters. The interactive plugin draws on your Claude cha
 
 ## What a run leaves on disk
 
-Each run writes a folder under `runs/<timestamp>/` containing run metadata in `meta.json`, the plan in `plan.md`, one sources file and one claims file per strand (`sources-<strand>.jsonl` and `claims-<strand>.jsonl`), and the final `report.md`. The report cites sources inline as `[#id]` and lists them under a Sources heading. In the plugin, a Stop hook checks the report when the turn ends and blocks it if the report is missing or if any citation has no matching source.
+Each run writes a folder under `runs/<timestamp>/` containing run metadata in `meta.json`, the plan in `plan.md`, one sources file and one claims file per strand (`sources-<strand>.jsonl` and `claims-<strand>.jsonl`), and the final `report.md`. The report cites sources inline as `[#id]` and lists them in a reference section whose heading depends on the citation style (Sources, Works Cited, References, or Bibliography). In the plugin, a Stop hook checks the report when the turn ends and blocks it if the report is missing or if any citation has no matching source.
 
 ## Where to look in the code
 

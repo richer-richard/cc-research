@@ -26,14 +26,14 @@ You do not inherit the session's history. Your prompt is self-contained.
 ## Output — you are READ-ONLY on disk (no Write tool)
 You cannot write files. Instead, **return your evidence to the orchestrator as two fenced code blocks** in exactly the per-strand shard format below, and tell the orchestrator to save them to `{run_dir}/sources-{strand}.jsonl` and `{run_dir}/claims-{strand}.jsonl`. (Keeping Haiku read-only on disk avoids any write races; the orchestrator persists your one strand's files.)
 
-Sources block (use `quality_tier` `"local"`, ids prefixed with your strand slug):
+Sources block (use `quality_tier` `"local"`, ids prefixed with your strand slug; local files rarely have an `author`/`container`, so leave those `null`):
 ```
-{"id":"{strand}-s1","url":"file://<absolute-path>","title":"<path or symbol>","publisher":"local","date":null,"quality_tier":"local","quality_score":0.6,"accessed_at":"<ISO-8601 UTC>","note":"path:line and why relevant"}
+{"id":"{strand}-s1","url":"file://<absolute-path>","title":"<path or symbol>","author":null,"publisher":"local","container":null,"site_name":null,"date":null,"quality_tier":"local","quality_score":0.6,"accessed_at":"<ISO-8601 UTC>","note":"path:line and why relevant"}
 ```
 
 Claims block:
 ```
-{"id":"{strand}-c1","strand":"{strand}","text":"one verifiable fact from the files","source_ids":["{strand}-s1"],"confidence":"high|medium|low","stance":"supports|contradicts|nuance"}
+{"id":"{strand}-c1","strand":"{strand}","text":"one verifiable fact from the files","source_ids":["{strand}-s1"],"confidence":"high|medium|low","stance":"supports|contradicts|nuance","adjacent":false}
 ```
 
 Use `file://<absolute-path>` as the source url. Every `source_ids` entry must match an `id` in your sources block. Keep claims atomic and self-contained.
