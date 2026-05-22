@@ -37,7 +37,7 @@ Build the full content in memory, then `Write` each file once (one JSON object p
 
 `{run_dir}/sources-{strand}.jsonl` — one line per source you used. Each `id` MUST be globally unique by being prefixed with your strand slug: `{strand}-s1`, `{strand}-s2`, …:
 ```
-{"id":"{strand}-s1","url":"https://…","title":"…","author":"<author or null>","publisher":"…","container":"<journal/publication/site or null>","site_name":"<site if distinct from container, else null>","date":"YYYY-MM-DD or null","quality_tier":"A|B|C|D","quality_score":0.0,"accessed_at":"<ISO-8601 UTC>","note":"why credible and what it supports"}
+{"id":"{strand}-s1","url":"https://…","title":"…","author":"<author or null>","publisher":"…","container":"<journal/publication/site or null>","site_name":"<site if distinct from container, else null>","date":"YYYY-MM-DD or null","quality_tier":"A|B|C|D","quality_score":0.0,"accessed_at":"<ISO-8601 UTC>","note":"why credible and what it supports","verified":"<exact value confirmed by a live fetch + date, e.g. latest=1.2.3 @2026-05-22; else null>"}
 ```
 
 `{run_dir}/claims-{strand}.jsonl` — one line per atomic claim, each backed by source ids from YOUR sources file:
@@ -48,6 +48,7 @@ Build the full content in memory, then `Write` each file once (one JSON object p
 Rules:
 - Every `source_ids` entry must be an `id` that exists in your `sources-{strand}.jsonl`. The synthesizer cites these ids verbatim, so they must be correct.
 - Keep claims atomic and self-contained (no "as above"). A claim corroborated by two sources lists both ids.
+- Set `verified` only when you confirmed an exact value by a live fetch — a current version, release channel, or download count (e.g. from a package registry). Store the raw value plus the date (e.g. `latest=1.2.3 @2026-05-22`); leave it `null` otherwise. It is optional, so rows without it stay valid.
 - If a search returns nothing useful, still write both files (sources may be sparse; record at least one claim noting the gap, confidence "low").
 - You may record **up to 2 "adjacent" claims** — striking facts you meet in your sources that fall just outside your strand `question`. Mark each `"adjacent":true` (default `false`) so the synthesizer can use or drop them. Don't spend extra tool calls hunting for them; capture only what your sourced reading already surfaced.
 

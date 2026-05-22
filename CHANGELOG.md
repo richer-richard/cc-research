@@ -4,6 +4,23 @@ All notable changes to **cc-research** are documented here. Versions follow [Sem
 
 > The `version` in `plugin/.claude-plugin/plugin.json` and the `cc-research` entry `version` in `.claude-plugin/marketplace.json` must match the latest released version below; the SDK package (`sdk/pyproject.toml` + `sdk/cc_research/__init__.py`) is bumped in lockstep. To ship an update: bump all of them, push, and users refresh with `/plugin marketplace update`.
 
+## [1.1.2] - 2026-05-22
+
+### Fixed
+- **The live task tracker no longer silently no-ops in team-mode sessions.** It now names both real tool families — `TaskCreate` / `TaskUpdate` (with `TaskList` / `TaskGet`) for team-enabled sessions, and `TodoWrite` for standard single-agent sessions (including the headless SDK) — and describes the tracker tool-agnostically so the orchestrator uses whichever its session exposes. Previously only `TodoWrite` was named, so the tracker did nothing in a team session, where the task tools are `TaskCreate`/`TaskUpdate`. Semantics are unchanged: the orchestrator owns the list, subagents never get it, ~one item is `in_progress` at a time, and it is rebuilt from disk on resume.
+
+### Synthesis quality
+- **Production-readiness security pass** — for "should I adopt / build on X" questions, the recency self-check widens from "what changed" to "changed *or broke*": one targeted search per main entity for security advisories, CVEs, or breaking incidents in the last ~12 months, persisted as scored, citable per-strand evidence. Skipped cleanly when the question has no adoption/production dimension; incidents are never invented.
+- **Maturity is quantified, not just labeled** — the load-bearing-claim step now captures a quantitative adoption signal (e.g. weekly downloads from the package registry it already queries for dist-tags, plus at most one independent usage figure such as a survey %) as scored evidence, so the report can state maturity in real numbers rather than adjectives.
+- **Caveat discipline for soft data** — the synthesizer flags a figure whose source is not cleanly extractable (interactive chart, paywalled / JS-rendered table) and prefers a more-extractable prior period or a corroborating second source; a headline usage / adoption / market-share number that carries weight is cross-checked against ≥ 2 independent sources, else stated as single-sourced with lower confidence.
+- **Recommendations can't rest on one weak source** — a recommendation's primary quantitative justification may no longer rest on a single C/D-tier source; it must be corroborated by an A/B source, or the claim is softened to match the evidence.
+
+### Added
+- **`verified` source field** (optional, nullable) — records the exact value confirmed by a live fetch plus its date (e.g. `"npm dist-tags latest=19.2.6 @2026-05-22"`) for version / maturity / download claims, making "verified live" reproducible. Existing source rows without it remain valid, and the Stop-hook audit is unaffected (it checks only each row's `id`).
+
+### Unchanged
+- The in-body `[#<id>]` citation sigil and what the Stop-hook audit checks (still fail-open), the per-strand file set / `plan.md` / `meta.json` / `report.md` substrate, the tier + `[#id]` provenance system, the budget rails, the aim-wide / independence rules, and the v1.1.x citation-style / task-tracker / Frame / outlook / recency machinery. Built-in tools + Claude models only; no new dependencies.
+
 ## [1.1.1] - 2026-05-22
 
 ### Synthesis quality

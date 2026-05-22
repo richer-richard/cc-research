@@ -28,7 +28,7 @@ You cannot write files. Instead, **return your evidence to the orchestrator as t
 
 Sources block (use `quality_tier` `"local"`, ids prefixed with your strand slug; local files rarely have an `author`/`container`, so leave those `null`):
 ```
-{"id":"{strand}-s1","url":"file://<absolute-path>","title":"<path or symbol>","author":null,"publisher":"local","container":null,"site_name":null,"date":null,"quality_tier":"local","quality_score":0.6,"accessed_at":"<ISO-8601 UTC>","note":"path:line and why relevant"}
+{"id":"{strand}-s1","url":"file://<absolute-path>","title":"<path or symbol>","author":null,"publisher":"local","container":null,"site_name":null,"date":null,"quality_tier":"local","quality_score":0.6,"accessed_at":"<ISO-8601 UTC>","note":"path:line and why relevant","verified":null}
 ```
 
 Claims block:

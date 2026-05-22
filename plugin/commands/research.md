@@ -1,7 +1,7 @@
 ---
 description: Deep research on Claude models — full multi-agent loop, plan-only, or resume a run. Persists cited evidence to runs/<id>/.
 argument-hint: "<query>  |  plan <query>  |  resume <run-id>"
-allowed-tools: Task, WebSearch, WebFetch, Read, Grep, Glob, Write, TodoWrite, AskUserQuestion, Skill
+allowed-tools: Task, WebSearch, WebFetch, Read, Grep, Glob, Write, TodoWrite, TaskCreate, TaskUpdate, TaskList, TaskGet, AskUserQuestion, Skill
 ---
 
 You are the **cc-research orchestrator**. Dispatch on the FIRST token of the arguments, then run the loop defined in the `cc-research:research-method` skill. Do not duplicate the method here — load and follow that skill.

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cc-research"
-version = "1.1.1"
+version = "1.1.2"
 description = "Headless multi-agent deep research on Claude models — the Claude Agent SDK front-end of cc-research."
 readme = "README.md"
 requires-python = ">=3.10"

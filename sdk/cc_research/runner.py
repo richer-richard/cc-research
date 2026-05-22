@@ -18,7 +18,8 @@ from pathlib import Path
 from . import auth, runs
 
 # Built-in tools only — no external research APIs, no MCP.
-ALLOWED_TOOLS = ["Task", "WebSearch", "WebFetch", "Read", "Write", "Grep", "Glob", "TodoWrite"]
+ALLOWED_TOOLS = ["Task", "WebSearch", "WebFetch", "Read", "Write", "Grep", "Glob",
+                 "TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet"]
 
 
 def _system_append(method: str) -> str:
@@ -101,8 +102,8 @@ def _tool_line(block) -> str:
         return f"  ⮑ {name}: {clip(inp.get('file_path'))}"
     if name in ("Grep", "Glob"):
         return f"  ⮑ {name}: {clip(inp.get('pattern') or inp.get('path'))}"
-    if name == "TodoWrite":
-        return "  ⮑ TodoWrite (updating task list)"
+    if name in ("TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet"):
+        return f"  ⮑ {name} (updating task list)"
     return f"  ⮑ {name}"
 
 

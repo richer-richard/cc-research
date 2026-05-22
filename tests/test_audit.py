@@ -91,6 +91,16 @@ class Enforcement(unittest.TestCase):
             _rc, out = run_audit(d)
             self.assertFalse(blocked(out))
 
+    def test_verified_field_row_still_allows(self):
+        # Change 3 (v1.1.2): a sources row carrying the optional `verified` field still
+        # validates — the audit reads only each row's `id`, so extra fields are ignored.
+        with tempfile.TemporaryDirectory() as d:
+            make_run(d, meta=FULL_META,
+                     sources='{"id":"x-s1","url":"u","verified":"npm dist-tags latest=19.2.6 @2026-05-22"}\n',
+                     report="Body [#x-s1].\n")
+            _rc, out = run_audit(d)
+            self.assertFalse(blocked(out))
+
     def test_missing_report_blocks(self):
         with tempfile.TemporaryDirectory() as d:
             make_run(d, meta=FULL_META, sources='{"id":"x-s1","url":"u"}\n')
