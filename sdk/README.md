@@ -82,7 +82,7 @@ Each run writes to `runs/<timestamp>/`:
 |------|-----------|----------|
 | `meta.json` | runner | run metadata (mode, budget, status, citation_style) |
 | `plan.md` | orchestrator | scope, independent strands, per-strand budgets |
-| `sources-<strand>.jsonl` | researcher (one per strand) | that strand's scored sources (`id`: `<strand>-s1`…) |
+| `sources-<strand>.jsonl` | researcher (one per strand) | that strand's scored sources (`id`: `<strand>-s1`…); a row may carry an optional `verified` value — the exact live-fetched figure (version / download count) plus its date |
 | `claims-<strand>.jsonl` | researcher (one per strand) | that strand's atomic claims |
 | `report.md` | synthesizer | final report with `[#<id>]` citations + a reference section (heading per `citation_style`) |
 
