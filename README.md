@@ -22,7 +22,7 @@ If you would also like the shorter `/research` alias available in every session,
 
 ## Install the command-line tool
 
-This puts a `cc-research` command on your PATH. It needs Python 3.10 or newer.
+This puts a `cc-research` command on your PATH. It needs Python 3.10 or newer. The install bundles the shared agents and research method into the package, so the command is self-contained and runs from any directory.
 
 ```bash
 pipx install "git+https://github.com/richer-richard/cc-research.git#subdirectory=sdk"

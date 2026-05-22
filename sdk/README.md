@@ -19,8 +19,12 @@ pipx install ./sdk        # recommended: isolated install, `cc-research` on your
 ```
 
 `pipx` is the cleanest way to get a global `cc-research` command without polluting a
-project's environment. The `claude` CLI (Claude Code) must also be installed — it is
-what the SDK wraps and what powers the OAuth login flow.
+project's environment. The wheel bundles the shared `plugin/` core (agents + the
+`research-method` skill) at `cc_research/_core/plugin/`, so an installed `cc-research`
+is self-contained and resolves its core from any directory; an editable install
+(`pip install -e`) instead reads those files in place from the repo. The `claude` CLI
+(Claude Code) must also be installed — it is what the SDK wraps and what powers the
+OAuth login flow.
 
 ## Authenticate
 

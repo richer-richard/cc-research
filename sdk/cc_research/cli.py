@@ -48,8 +48,10 @@ credit). An API key is the metered fallback. See `cc-research login`.
 def _add_run_flags(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--budget", type=float, default=None,
                     help="optional hard cost cap in USD (default: none — uncapped)")
-    ap.add_argument("--max-turns", type=int, default=60, dest="max_turns")
-    ap.add_argument("--max-waves", type=int, default=2, dest="max_waves")
+    # default None so `resume` can tell "not passed" (restore from meta.json) from an
+    # explicit override; the 60/2 defaults are applied in runner.run() for new runs.
+    ap.add_argument("--max-turns", type=int, default=None, dest="max_turns")
+    ap.add_argument("--max-waves", type=int, default=None, dest="max_waves")
     ap.add_argument("--citation-style", choices=["inline", "mla", "apa", "chicago"],
                     default=None, dest="citation_style",
                     help="reference-section style (default: inline)")

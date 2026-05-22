@@ -28,6 +28,9 @@ dist/
 .coverage
 htmlcov/
 
+# Build-time bundle of the shared plugin/ core into the SDK wheel (regenerated; never committed)
+sdk/cc_research/_core/
+
 # OS / editor cruft
 .DS_Store
 Thumbs.db
@@ -36,6 +39,8 @@ Thumbs.db
 .idea/
 .vscode/
 
-# Local-only Claude project memory (kept locally as CLAUDE.local.md, never published)
+# Local-only Claude project memory (kept locally as CLAUDE.local.md, never published).
+# NOTE: a repo-wide CLAUDE.md is intentionally ignored too — if you add a normal project
+# CLAUDE.md and want it tracked, drop the CLAUDE.md line below or `git add -f` it.
 CLAUDE.local.md
 CLAUDE.md

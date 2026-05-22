@@ -24,7 +24,11 @@ def plugin_dir() -> Path:
     if env:
         candidates.append(Path(env).expanduser())
     here = Path(__file__).resolve()
-    # .../<repo>/sdk/cc_research/coreloader.py -> parents[2] == <repo>
+    # Self-contained install: the wheel bundles the shared core at
+    # cc_research/_core/plugin (see sdk/hatch_build.py). Prefer it so a pip/pipx
+    # install resolves the core from any directory.
+    candidates.append(here.parent / "_core" / "plugin")
+    # Dev / editable layout: .../<repo>/sdk/cc_research/coreloader.py -> parents[2] == <repo>
     candidates.append(here.parents[2] / "plugin")
     candidates.append(Path.cwd() / "plugin")
     # If installed elsewhere, also try a sibling "plugin" of the cwd's parents.

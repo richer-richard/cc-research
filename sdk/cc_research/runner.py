@@ -68,7 +68,7 @@ def _prompt(mode: str, query_text: str, run_dir: Path, max_waves: int, citation_
 
 
 def _banner(mode, source, billing, budget, max_turns, max_waves, run_dir, model, citation_style) -> str:
-    budget_str = f"hard ${budget:.2f}" if budget else "unlimited (set --budget to cap)"
+    budget_str = f"hard ${budget:.2f}" if budget is not None else "unlimited (set --budget to cap)"
     return (
         "cc-research — headless deep research\n"
         f"  mode    : {mode}\n"
@@ -143,8 +143,8 @@ async def _drive(sdk, options, prompt) -> int:
     return 0
 
 
-def run(query_text, mode, run_id=None, budget=None, max_turns=60,
-        max_waves=2, model="sonnet", api_key=None, out=None, citation_style=None) -> int:
+def run(query_text, mode, run_id=None, budget=None, max_turns=None,
+        max_waves=None, model="sonnet", api_key=None, out=None, citation_style=None) -> int:
     # 1) credentials (resolve + apply, scrubbing API key on OAuth paths)
     try:
         source, billing = auth.prepare(api_key)
@@ -182,14 +182,26 @@ def run(query_text, mode, run_id=None, budget=None, max_turns=60,
             return 2
         meta = runs.read_meta(run_dir)
         query_text = query_text or meta.get("query", "")
-        # keep the run's stored style unless --citation-style explicitly overrides it,
-        # then persist it: the synthesizer/orchestrator read meta.json as the source of
-        # truth, so an override that is not written back would be silently ignored
+        # Restore the run's stored settings from meta.json unless a flag explicitly
+        # overrides them. meta.json is the source of truth (the orchestrator/synthesizer
+        # read it), so a passed override is also written back — otherwise it would be
+        # silently ignored on the next resume.
         citation_style = citation_style or meta.get("citation_style", "inline")
-        if meta.get("citation_style") != citation_style:
-            meta["citation_style"] = citation_style
+        if budget is None:
+            budget = meta.get("budget_usd")
+        if max_turns is None:
+            max_turns = meta.get("max_turns", 60)
+        if max_waves is None:
+            max_waves = meta.get("max_waves", 2)
+        # Resuming past planning produces a report, so make the Cite audit apply (B7).
+        updates = {"citation_style": citation_style, "budget_usd": budget,
+                   "max_turns": max_turns, "max_waves": max_waves, "expect_report": True}
+        if any(meta.get(k) != v for k, v in updates.items()):
+            meta.update(updates)
             runs.write_meta(run_dir, meta)
     else:
+        max_turns = 60 if max_turns is None else max_turns
+        max_waves = 2 if max_waves is None else max_waves
         citation_style = citation_style or "inline"
         run_dir = runs.create_run(out_dir, query_text, mode, budget, max_turns, max_waves,
                                   citation_style=citation_style)

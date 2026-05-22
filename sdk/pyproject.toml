@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cc-research"
-version = "1.1.0"
+version = "1.1.1"
 description = "Headless multi-agent deep research on Claude models — the Claude Agent SDK front-end of cc-research."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,3 +26,8 @@ Repository = "https://github.com/richer-richard/cc-research"
 
 [tool.hatch.build.targets.wheel]
 packages = ["cc_research"]
+
+# Bundle the shared plugin/ core (agents + research-method skill) into the wheel
+# so a pip/pipx install is self-contained. See sdk/hatch_build.py.
+[tool.hatch.build.targets.wheel.hooks.custom]
+path = "hatch_build.py"

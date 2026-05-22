@@ -18,14 +18,15 @@ Subagents may appear namespaced as `cc-research:researcher`, `cc-research:local-
 ## Modes (selected by the first argument)
 - **full** — `<query>`: run the whole loop and produce `report.md`.
 - **plan** — first token is exactly `plan ` then a query: do Scope + Plan only (write `meta.json` + `plan.md`), then STOP. Do not retrieve. Set `expect_report:false`.
-- **resume** — first token is exactly `resume ` then a run id: re-open `runs/<id>/`, read `meta.json` + `plan.md` + any existing `sources-*.jsonl` / `claims-*.jsonl`, and continue from the first unfinished phase.
+- **resume** — first token is exactly `resume ` then a run id: re-open `runs/<id>/`, read `meta.json` + `plan.md` + any existing `sources-*.jsonl` / `claims-*.jsonl`, and continue from the first unfinished phase. If you proceed past planning to produce a report (the normal case — e.g. resuming a `plan`-only run), set `expect_report:true` in `meta.json` so the Cite audit applies to this run.
 
 Reserved-word rule: `plan` / `resume` are special **only** when they are the exact first token followed by a space. Anything else (including a query that merely contains those words later) is treated as a full-loop query.
 
 ## Budget rails (overridable; there is no default dollar cap)
 - **No dollar cap by default.** Runs are uncapped so a deeper, more prolonged search can spend what it needs. A user may set an optional cap with `--budget <usd>` (SDK) — only then is a hard limit enforced.
 - **maxTurns: 60** (overridable with `--max-turns`).
-- **≤ 5 web researchers per wave**, **≤ 2 waves** (overridable with `--max-waves`), **≤ 8 tool calls per researcher**.
+- **≤ 5 web researchers per wave**, **≤ 2 waves** (overridable with `--max-waves`).
+- **≤ 8 tool calls per researcher** — a *self-imposed* budget each researcher follows from its prompt. Its hard backstop is the agent's `maxTurns: 8` (honored by both the plugin and the SDK), which caps *agentic turns*, not tool calls — a single turn can batch parallel calls — so treat 8 as a budget to aim under, not a guaranteed exact ceiling.
 - **≤ 3 local researchers** total.
 - "Aim wide" operates **within** these structural rails: dispatch as many independent strands as the query warrants up to the per-wave ceiling, then use a second wave for the rest.
 
@@ -51,7 +52,7 @@ There are **no** canonical merged `sources.jsonl`/`claims.jsonl` files: per-stra
 ## The loop
 
 ### 1 — Scope
-**First, settle the citation style.** If `meta.json` does not already record a `citation_style` and you are running interactively (the plugin), use the **AskUserQuestion** tool to ask once which style they want — **inline** (default), **MLA**, **APA**, or **Chicago**. AskUserQuestion is a tool call, so it does **not** end your turn; the Stop-hook audit never fires mid-ask (a plain prose question that ended the turn could otherwise block on whatever run is latest on disk — e.g. an earlier unfinished run). Running **headless** (the SDK), `citation_style` is always supplied (flag or default `inline`) and AskUserQuestion is unavailable — **never ask**.
+**First, settle the citation style.** If `meta.json` does not already record a `citation_style` and you are running interactively (the plugin), use the **AskUserQuestion** tool to ask once which style they want — **inline** (default), **MLA**, **APA**, or **Chicago**. AskUserQuestion is a tool call, so it does **not** end your turn; the Stop-hook audit never fires mid-ask (a plain prose question that ended the turn could otherwise block on whatever run is latest on disk — e.g. an earlier unfinished run). Running **headless** (the SDK), `citation_style` is always supplied (flag or default `inline`) and AskUserQuestion is unavailable — **never ask**. **Never** substitute a plain prose question that ends your turn for this ask (that is exactly what can trip the Stop-hook audit on an earlier run); if AskUserQuestion is unavailable for any reason, default **silently to `inline`** and proceed.
 
 Then restate the question and define success criteria. Create the run directory and write `meta.json` (including the chosen `citation_style`) and an initial `plan.md`. Decide whether local files are relevant (if so, plan some local strands). Seed your TodoWrite progress list now (see **Progress tracking (TodoWrite)** below). Narrate: **"Scoping: <one-line restatement>."**
 
@@ -67,9 +68,11 @@ Then dispatch one `researcher` per independent web strand **in a single batched 
 ### 4 — Triangulate / gap-check
 Read the per-strand files. Check coverage against the success criteria: which sub-questions are answered with **≥ 2 independent, good-tier sources**, which rest on a single or weak (C/D) source, and which are unanswered. List the concrete gaps. Narrate: **"Wave 1 done, M gaps: <short list>."**
 
+**Load-bearing-claim verification (per entity, before synthesis).** For each main entity the report will characterize, identify its **single most decision-relevant claim** — its current architecture / conflict-resolution model / maturity / status — and re-confirm it against the **actual current text of the highest-tier PRIMARY / first-party source** for that entity (its own docs / spec / release notes), not a researcher's paraphrase and never a competitor's or third party's description of it. If wave-1 evidence rests on a paraphrase or a secondary source for that claim, spend a targeted check now (or open a wave-2 strand) to read the primary source directly, and persist any correction as normal per-strand evidence (a real, scored source in a `sources-<slug>.jsonl`). A bare **version number is not maturity**: the release channel / dist-tag (alpha/beta/rc/stable) and the project's own roadmap/status language outrank a semver like "1.5"; when they disagree, trust the channel/roadmap and record the discrepancy as a claim so the synthesizer surfaces it.
+
 **Forward-looking pass (only when the question has a forward dimension).** Researchers stay inside their 8-call budget, so *you* (the orchestrator) gather the outlook. For each main entity/subject, capture the **market-implied or consensus expected path** and **at least one named-institution / named-expert forecast**, and note where forecasts **disagree**. Persist them as an `outlook` strand via the normal per-strand mechanism — Write `sources-outlook.jsonl` / `claims-outlook.jsonl` with ids `outlook-s1`, `outlook-c1`, … in the same schema (real, scored sources) — so the figures become citable evidence. Skip this pass cleanly when there is no forward dimension; never fabricate forecasts.
 
-**Recency self-check (before synthesis).** For each key figure, statistic, or series the report will anchor on, quickly confirm no newer release exists. Refresh the relevant strand if you find one; otherwise flag the anchor as possibly stale so the synthesizer can say so.
+**Recency self-check (before synthesis).** For each key figure, statistic, or series the report will anchor on, quickly confirm no newer release exists. **And for each entity with a known rewrite, major-version transition, acquisition, or license change, run one targeted search for what changed in the last ~12 months** and feed any finding back into that entity's strand. Refresh the relevant strand if you find something newer; otherwise flag the anchor as possibly stale so the synthesizer can say so.
 
 ### 5 — Optional wave 2
 If there are real gaps AND waves used < 2 (and any `--budget` allows), dispatch a second, **targeted** batch of researchers (new strand slugs like `<topic>-followup`) aimed only at the gaps. Narrate: **"Wave 1 done, M gaps, starting wave 2."** Otherwise narrate: **"Coverage sufficient; proceeding to synthesis."**
@@ -81,7 +84,7 @@ Dispatch the `synthesizer` (Opus) once, passing `run_dir`, the original `query`,
 The synthesizer must cite only `[#<id>]` ids that exist in the `sources-*.jsonl` files and list every cited id under the reference section (heading per `citation_style`: `## Sources` / `## Works Cited` / `## References` / `## Bibliography`). The Stop-hook audit checks only the in-body `[#<id>]` markers against the `sources-*.jsonl` ids — it is style-agnostic — and blocks the turn if any citation is unbacked. If blocked, fix the offending citations/sources and finish.
 
 ### 8 — Package
-Update `meta.json` `status` to `complete`. Narrate: **"Report written to runs/<id>/report.md."** Give the user a 3–5 line summary and the path.
+**As your final action, Write `meta.json` with `status` set to `complete`** — read it, set the field, write it back. This is required: it tells the Stop-hook audit the run is finished, and a run left un-marked will keep being re-checked on later turns. Narrate: **"Report written to runs/<id>/report.md."** Give the user a 3–5 line summary and the path.
 
 ## Progress tracking (TodoWrite)
 Alongside the prose status lines (which stay — they are the primary TUI signal), maintain a **TodoWrite** list as the live tracker. You, the orchestrator, own it; **subagents never get TodoWrite**.

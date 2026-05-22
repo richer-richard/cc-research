@@ -22,10 +22,15 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 # Inline citation sigil, e.g. [#protocol-differences-s1]
 CITATION = re.compile(r"\[#([^\]\s]+)\]")
+
+# A run whose evidence files are ALL older than this is treated as abandoned, so an
+# earlier unfinished run can never block an unrelated later turn in the same project.
+STALE_AFTER_SECONDS = 6 * 60 * 60  # 6 hours
 
 
 def _allow() -> None:
@@ -84,6 +89,24 @@ def _latest_run_with_meta(runs_dir: Path):
     return candidates[-1]
 
 
+def _newest_mtime(run_dir: Path) -> float:
+    """Newest mtime among a run's evidence files (0.0 if none can be stat'd)."""
+    paths = [run_dir / "meta.json", run_dir / "plan.md", run_dir / "report.md"]
+    paths += list(run_dir.glob("sources-*.jsonl")) + list(run_dir.glob("claims-*.jsonl"))
+    newest = 0.0
+    for p in paths:
+        try:
+            newest = max(newest, p.stat().st_mtime)
+        except Exception:
+            continue
+    return newest
+
+
+def _has_sources(run_dir: Path) -> bool:
+    """True if any per-strand sources file exists (i.e. retrieval happened)."""
+    return any(run_dir.glob("sources-*.jsonl"))
+
+
 def main() -> None:
     raw = sys.stdin.read() if not sys.stdin.isatty() else ""
     payload = {}
@@ -105,11 +128,24 @@ def main() -> None:
 
     meta = _read_json(run / "meta.json") or {}
     mode = meta.get("mode", "full")
-    expect_report = meta.get("expect_report", mode == "full")
     status = meta.get("status")
 
-    if not expect_report or status in ("complete", "abandoned"):
-        _allow()  # plan-only, or operator marked it done
+    if status in ("complete", "abandoned"):
+        _allow()  # finished, or operator marked it done
+
+    # Scope to a run plausibly worked on this session: if every evidence file is
+    # older than the staleness window, treat the run as abandoned so it cannot block
+    # an unrelated later turn in the same project.
+    newest = _newest_mtime(run)
+    if newest and (time.time() - newest) > STALE_AFTER_SECONDS:
+        _allow()
+
+    # Enforce a report when the run intended one: meta says so, OR retrieval clearly
+    # happened (per-strand sources exist — e.g. a plan-only run resumed past planning).
+    # A plan-only run that never retrieved has no sources and stays exempt.
+    expect_report = meta.get("expect_report", mode == "full") or _has_sources(run)
+    if not expect_report:
+        _allow()  # plan-only / nothing retrieved
 
     report_path = run / "report.md"
     if not report_path.exists():
