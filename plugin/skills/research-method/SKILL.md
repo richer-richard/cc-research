@@ -26,7 +26,7 @@ Reserved-word rule: `plan` / `resume` are special **only** when they are the exa
 - **No dollar cap by default.** Runs are uncapped so a deeper, more prolonged search can spend what it needs. A user may set an optional cap with `--budget <usd>` (SDK) — only then is a hard limit enforced.
 - **maxTurns: 60** (overridable with `--max-turns`).
 - **≤ 5 web researchers per wave**, **≤ 2 waves** (overridable with `--max-waves`).
-- **≤ 8 tool calls per researcher** — a *self-imposed* budget each researcher follows from its prompt. Its hard backstop is the agent's `maxTurns: 8` (honored by both the plugin and the SDK), which caps *agentic turns*, not tool calls — a single turn can batch parallel calls — so treat 8 as a budget to aim under, not a guaranteed exact ceiling.
+- **≤ 8 tool calls per researcher** — a *self-imposed* budget each researcher follows from its prompt. Its hard backstop is the agent's `maxTurns: 16` (honored by both the plugin and the SDK) — set well above the soft budget so it catches only a runaway, not a normal deep strand. It caps *agentic turns*, not tool calls (a single turn can batch parallel calls), so the ≤ 8-call budget is the everyday governor and 16 turns is the safety ceiling.
 - **≤ 3 local researchers** total.
 - "Aim wide" operates **within** these structural rails: dispatch as many independent strands as the query warrants up to the per-wave ceiling, then use a second wave for the rest.
 

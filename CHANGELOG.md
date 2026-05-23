@@ -2,7 +2,17 @@
 
 All notable changes to **cc-research** are documented here. Versions follow [Semantic Versioning](https://semver.org).
 
-> The `version` in `plugin/.claude-plugin/plugin.json` and the `cc-research` entry `version` in `.claude-plugin/marketplace.json` must match the latest released version below; the SDK package (`sdk/pyproject.toml` + `sdk/cc_research/__init__.py`) is bumped in lockstep. To ship an update: bump all of them, push, and users refresh with `/plugin marketplace update`. The **Codex plugin** (`plugin-codex/.codex-plugin/plugin.json`) is versioned **independently** (currently 1.2.0) and is not part of this Claude-side lockstep.
+> The `version` in `plugin/.claude-plugin/plugin.json` and the `cc-research` entry `version` in `.claude-plugin/marketplace.json` must match the latest Claude-side entry below (currently 1.1.3); the SDK package (`sdk/pyproject.toml` + `sdk/cc_research/__init__.py`) is bumped in lockstep. To ship an update: bump all of them, push, and users refresh with `/plugin marketplace update`. The **Codex plugin** (`plugin-codex/.codex-plugin/plugin.json`) is versioned **independently** (currently 1.2.0) and is not part of this Claude-side lockstep.
+
+## [1.1.3] - 2026-05-23
+
+_Claude plugin + SDK track. (The Codex plugin remains independent at 1.2.0, below.)_
+
+### Changed
+- **Researcher turn backstop raised from `maxTurns: 8` to `maxTurns: 16`** (`researcher` and `local-researcher`). The hard turn cap is a runaway backstop, but at 8 it sat *below* the soft "≤ 8 tool calls" budget — a turn can batch several tool calls, so 8 turns is fewer than 8 calls' worth of room — and could cut a normal deep strand off mid-work, before it wrote its evidence files. Doubling it to 16 gives clearance so the backstop only catches a genuine runaway; the self-imposed ≤ 8 tool-call budget stays the everyday governor. The SDK inherits this automatically through the shared agent definitions (`coreloader` → `AgentDefinition(maxTurns=…)`).
+
+### Unchanged
+- The ≤ 8 tool-call soft budget, ≤ 5 web researchers/wave, ≤ 2 waves, ≤ 3 local researchers, the orchestrator's `maxTurns: 60`, and the `[#id]` / per-strand / tier substrate. The independent Codex plugin (`plugin-codex/`, 1.2.0) is unaffected — its spawned researchers are soft-budgeted only, with no hard turn cap to raise.
 
 ## [1.2.0] - 2026-05-23
 
