@@ -93,4 +93,4 @@ There are no canonical merged files — per-strand files are the evidence (one p
 - **SDK via OAuth** → the monthly **Agent SDK credit** (this tool's default).
 - **SDK via API key** → **Console** per-token billing.
 
-See the repo root `README.md` for the full architecture and the marketplace publish/install flow.
+See the repo root `README.md` for the full architecture and the marketplace publish/install flow. An independent Codex CLI edition of cc-research lives in `plugin-codex/` (see the root README and `AGENTS.md`); it is a separate port and does not use this SDK.

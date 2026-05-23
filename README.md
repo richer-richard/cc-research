@@ -1,6 +1,6 @@
 # cc-research
 
-cc-research runs deep, multi-agent research on Claude models. An orchestrator breaks your question into independent strands, sends a researcher to work on each strand in parallel, cross-checks what they find, and then writes a single report with citations. It comes in two forms that share the same agents and the same method: an interactive Claude Code plugin, and a command-line tool built on the Claude Agent SDK.
+cc-research runs deep, multi-agent research on Claude models. An orchestrator breaks your question into independent strands, sends a researcher to work on each strand in parallel, cross-checks what they find, and then writes a single report with citations. It comes in two forms that share the same agents and the same method: an interactive Claude Code plugin, and a command-line tool built on the Claude Agent SDK. A separate, independent Codex CLI plugin (in [`plugin-codex/`](plugin-codex)) ports the same method to OpenAI's Codex; it keeps its own copy of everything rather than sharing code, and is described below.
 
 It uses Claude models only, and only the built-in tools (WebSearch, WebFetch, Read, Grep, Glob, Write, and Task). There are no external research APIs and no MCP servers. Every run saves its evidence to disk under `runs/<timestamp>/`, so a run survives a restart and can be resumed later. By default a run has no spending cap, which lets a longer, deeper search take the time it needs.
 
@@ -41,6 +41,35 @@ cc-research whoami       # shows the active credential and which meter it bills
 ```
 
 If no credential is set up, a run stops politely and asks you to run `cc-research login` rather than crashing. There is more detail in [`sdk/README.md`](sdk/README.md).
+
+## Using it in Codex (independent sibling plugin)
+
+There is also a Codex CLI version of cc-research, in [`plugin-codex/`](plugin-codex). It runs the same loop — break the question into strands, fan out parallel researchers, triangulate, synthesize, cite — and writes the same evidence files and the same `[#id]`-cited report. It is an independent port: it keeps its own copy of the method and agents instead of sharing code with the Claude plugin, and the two are kept in sync by hand.
+
+Install it from this repo's Codex marketplace, then enable hooks so the citation audit runs:
+
+```
+codex plugin marketplace add richer-richard/cc-research
+codex plugin add cc-research-codex
+```
+
+```toml
+# in ~/.codex/config.toml (and trust the directory)
+[features]
+hooks = true
+plugin_hooks = true
+```
+
+On Codex builds without the `codex plugin add` subcommand (for example codex-cli 0.128.0, which exposes only `codex plugin marketplace`), register the marketplace as above and then install or enable `cc-research-codex` from the `codex /plugins` browser, where Space toggles it on.
+
+Invoke it with `$research <your question>`, or just describe a research task and let Codex pick the skill. A few Codex-specific notes:
+
+- **Multi-agent fan-out is native.** Codex spawns one researcher per strand in parallel, governed by `agents.max_threads` (default 6). There is no `Task` tool as in Claude Code, so the orchestrator skill requests the parallel fan-out in plain language, and the researcher/synthesizer roles live inside the skill because a Codex plugin cannot bundle subagents. Optional typed roles ship in `.codex/agents/` for per-role sandboxing.
+- **Two audit layers.** A bundled `Stop` hook checks the report's citations; on a problem it exits with a reason and Codex continues to fix it. The skill also self-audits in-band, so the check still happens when `plugin_hooks` is off or the directory is not trusted.
+- **Hooks and Windows.** Hooks run on macOS, Linux, and Windows. (A separate known Codex bug makes `PreToolUse`/`PostToolUse` hooks skip very large file edits; it does not affect this plugin's `Stop` hook.)
+- **Web freshness.** Codex's `web_search` is cached by default; run with `--search` (or set `web_search = "live"`) for the freshest results on recency- and security-sensitive questions.
+
+See [`AGENTS.md`](AGENTS.md) for the contributor's view of the two-plugin layout.
 
 ## How a query is dispatched
 

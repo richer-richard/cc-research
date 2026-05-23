@@ -1,0 +1,10 @@
+# Codex skill sidecar — UI metadata + invocation policy for the cc-research
+# orchestrator skill. Optional (the skill works without it); see
+# https://developers.openai.com/codex/skills
+interface:
+  display_name: cc-research
+  short_description: Multi-agent deep research that returns one fully-cited report.
+policy:
+  # Let Codex pick this skill implicitly when a prompt matches the description,
+  # and also via explicit `$research`. (true is the default; stated for clarity.)
+  allow_implicit_invocation: true

@@ -2,7 +2,19 @@
 
 All notable changes to **cc-research** are documented here. Versions follow [Semantic Versioning](https://semver.org).
 
-> The `version` in `plugin/.claude-plugin/plugin.json` and the `cc-research` entry `version` in `.claude-plugin/marketplace.json` must match the latest released version below; the SDK package (`sdk/pyproject.toml` + `sdk/cc_research/__init__.py`) is bumped in lockstep. To ship an update: bump all of them, push, and users refresh with `/plugin marketplace update`.
+> The `version` in `plugin/.claude-plugin/plugin.json` and the `cc-research` entry `version` in `.claude-plugin/marketplace.json` must match the latest released version below; the SDK package (`sdk/pyproject.toml` + `sdk/cc_research/__init__.py`) is bumped in lockstep. To ship an update: bump all of them, push, and users refresh with `/plugin marketplace update`. The **Codex plugin** (`plugin-codex/.codex-plugin/plugin.json`) is versioned **independently** (currently 1.2.0) and is not part of this Claude-side lockstep.
+
+## [1.2.0] - 2026-05-23
+
+### Added — Codex plugin (independent sibling, `plugin-codex/`)
+- A standalone **Codex CLI** edition of cc-research, ported from the Claude Code plugin. It reproduces the same research loop and the same on-disk evidence/audit substrate: `runs/<id>/` with `meta.json`, `plan.md`, per-strand `sources-<slug>.jsonl` / `claims-<slug>.jsonl`, and `report.md`; the `[#<id>]` citation sigil; A/B/C/D source tiering; citation styles; the Frame step; load-bearing-claim verification; version-isn't-maturity; the recency + security/CVE pass; quantitative-maturity capture; the `verified` raw-value field; the outlook strand; caveat discipline; and recommendation-not-on-one-weak-source.
+- **Independent, no shared core.** `plugin-codex/` keeps its own copy of the method (`skills/research/SKILL.md`), the role contracts (`skills/research/references/*.md`), the Stop-hook audit (`scripts/audit.py`), and the manifest (`.codex-plugin/plugin.json`). The Claude plugin (`plugin/`) and SDK (`sdk/`) are unchanged; the two are kept in sync by hand.
+- **Multi-agent fan-out preserved.** The orchestrator spawns one researcher subagent per strand in parallel (Codex `agents.max_threads`, default 6) via natural-language dispatch — Codex has no `Task` tool — and the roles live in the skill because Codex plugins cannot bundle subagents. Optional typed roles ship in `.codex/agents/*.toml`.
+- **Audit gate, two layers.** A bundled `Stop` hook (`scripts/audit.py`, fail-open) blocks an uncited/missing report by exiting 2 with a reason — Codex turns that into a continuation prompt to fix it — and the skill self-audits in-band, so the check still runs when `plugin_hooks` is off or the directory isn't trusted.
+- **Codex marketplace** at `.agents/plugins/marketplace.json` (entry `cc-research-codex`, `source.path` `./plugin-codex`). Install with `codex plugin marketplace add` → `codex plugin add cc-research-codex` after enabling `[features] hooks` + `plugin_hooks`. New `AGENTS.md` documents the two-plugin layout.
+
+### Versioning
+- The Codex plugin (`plugin-codex/.codex-plugin/plugin.json`) is versioned **independently at 1.2.0**; it does not share the Claude plugin's lockstep. The Claude plugin, its marketplace entry, and the SDK remain at **1.1.2**.
 
 ## [1.1.2] - 2026-05-22
 

@@ -1,0 +1,19 @@
+{
+  "name": "cc-research-codex",
+  "version": "1.2.0",
+  "description": "Multi-agent deep research on Codex: an orchestrator skill spawns parallel researcher subagents, triangulates evidence, synthesizes one cited report, and persists per-strand evidence to runs/<id>/. Built-in Codex tools only (web_search, shell/apply_patch, update_plan, subagent spawn); no external research APIs or MCP servers.",
+  "author": "Richard Huang",
+  "homepage": "https://github.com/richer-richard/cc-research",
+  "repository": "https://github.com/richer-richard/cc-research",
+  "license": "MIT",
+  "keywords": ["research", "deep-research", "multi-agent", "subagents", "citations", "codex"],
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "cc-research (Codex)",
+    "shortDescription": "Multi-agent deep research with cited reports.",
+    "longDescription": "An orchestrator skill that breaks a question into independent strands, spawns researcher subagents in parallel, triangulates the evidence, and synthesizes a single report with [#id] citations. Every run persists per-strand evidence to runs/<id>/ and a Stop-hook audit blocks an uncited or missing report. Built-in Codex tools only; no external research APIs or MCP servers.",
+    "developerName": "Richard Huang",
+    "category": "Productivity"
+  }
+}
